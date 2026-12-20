@@ -45,7 +45,7 @@ function Header() {
                         Dashboard
                     </Link>
 
-                    <Link href="/admin" onClick={() => setMenuOpen(false)}>
+                    <Link href="/admin/login" onClick={() => setMenuOpen(false)}>
                         Admin
                     </Link>
 
