@@ -5,6 +5,7 @@ const router = express.Router();
 const Resource = require("../models/Resource");
 const cloudinary = require("../config/cloudinary");
 const multer = require("multer");
+const verifyAdmin = require("../middleware/authMiddleware");
 
 // Image upload configuration
 const storage = multer.memoryStorage();
@@ -57,7 +58,7 @@ const uploadToCloudinary = (fileBuffer) => {
 };
 
 
-// 1. GET - Get All Resources
+// 1. GET - Get All Resources (Public)
 router.get("/", (req, res) => {
 
     Resource.find()
@@ -72,7 +73,7 @@ router.get("/", (req, res) => {
 });
 
 
-// 2. GET - Get Single Resource
+// 2. GET - Get Single Resource (Public)
 router.get("/:id", (req, res) => {
 
     Resource.findById(req.params.id)
@@ -95,7 +96,7 @@ router.get("/:id", (req, res) => {
 });
 
 
-// 3. POST - Add New Resource with Image
+// 3. POST - Add New Resource (Public: Students and Admin)
 router.post("/", upload.single("image"), async (req, res) => {
 
     try {
@@ -145,8 +146,8 @@ router.post("/", upload.single("image"), async (req, res) => {
 });
 
 
-// 4. PUT - Update Resource with Optional Image
-router.put("/:id", upload.single("image"), async (req, res) => {
+// 4. PUT - Update Resource (Admin Only)
+router.put("/:id", verifyAdmin, upload.single("image"), async (req, res) => {
 
     try {
 
@@ -208,8 +209,8 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 });
 
 
-// 5. DELETE - Delete Resource and Its Image
-router.delete("/:id", (req, res) => {
+// 5. DELETE - Delete Resource (Admin Only)
+router.delete("/:id", verifyAdmin, (req, res) => {
 
     Resource.findByIdAndDelete(req.params.id)
         .then((resource) => {
