@@ -128,27 +128,46 @@ export default function ResourceDetails() {
                     {/* Resource Information */}
                     <section className="details-main">
 
-                        <div className="details-visual">
+            
+{resource.imageUrl ? (
 
-                            <span className="details-visual-label">
-                                REUSEHUB MARKETPLACE
-                            </span>
+    <div className="details-visual details-image-visual">
 
-                            <div>
-                                <span className="details-category">
-                                    {resource.categoryId?.categoryName}
-                                </span>
+        <div className="details-image-frame">
+            <img
+                src={resource.imageUrl}
+                alt={resource.title}
+            />
+        </div>
 
-                                <h1>{resource.title}</h1>
+    </div>
 
-                                <span className="details-visual-line"></span>
-                            </div>
+) : (
 
-                            <span className="details-visual-bottom">
-                                SHARE • BORROW • EXCHANGE
-                            </span>
+    <div className="details-visual">
 
-                        </div>
+        <span className="details-visual-label">
+            REUSEHUB MARKETPLACE
+        </span>
+
+        <div>
+            <span className="details-category">
+                {resource.categoryId?.categoryName}
+            </span>
+
+            <h1>{resource.title}</h1>
+
+            <span className="details-visual-line"></span>
+        </div>
+
+        <span className="details-visual-bottom">
+            SHARE • BORROW • EXCHANGE
+        </span>
+
+    </div>
+
+)}
+
 
                         <div className="details-information">
 

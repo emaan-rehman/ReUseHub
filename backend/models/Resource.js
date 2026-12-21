@@ -45,6 +45,17 @@ const resourceSchema = new mongoose.Schema({
         type: String,
         enum: ["Available", "Reserved", "Unavailable"],
         default: "Available"
+    },
+
+    // Resource image information
+    imageUrl: {
+        type: String,
+        default: ""
+    },
+
+    imagePublicId: {
+        type: String,
+        default: ""
     }
 
 }, { timestamps: true });

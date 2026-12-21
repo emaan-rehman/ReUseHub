@@ -511,27 +511,46 @@ function Resources() {
 
                                     </div>
 
-<div className="resource-visual">
-    <div className="resource-visual-top">
-        <span>REUSEHUB MARKETPLACE</span>
-        <span className="resource-visual-dot"></span>
+
+{resource.imageUrl ? (
+    <div className="resource-visual">
+        <img
+            src={resource.imageUrl}
+            alt={resource.title}
+            loading="lazy"
+            style={{
+                width: "100%",
+                height: "100px",
+                minHeight: "200px",
+                objectFit: "cover",
+                borderRadius: "inherit"
+            }}
+        />
     </div>
+) : (
+    <div className="resource-visual">
+        <div className="resource-visual-top">
+            <span>REUSEHUB MARKETPLACE</span>
+            <span className="resource-visual-dot"></span>
+        </div>
 
-    <div className="resource-visual-content">
-        <span className="resource-visual-category">
-            {resource.categoryId?.categoryName || "Resource"}
-        </span>
+        <div className="resource-visual-content">
+            <span className="resource-visual-category">
+                {resource.categoryId?.categoryName || "Resource"}
+            </span>
 
-        <h3>{resource.title}</h3>
+            <h3>{resource.title}</h3>
 
-        <span className="resource-visual-line"></span>
+            <span className="resource-visual-line"></span>
+        </div>
+
+        <div className="resource-visual-bottom">
+            <span>SHARE • BORROW • EXCHANGE</span>
+            <i className="bi bi-arrow-up-right"></i>
+        </div>
     </div>
+)}
 
-    <div className="resource-visual-bottom">
-        <span>SHARE • BORROW • EXCHANGE</span>
-        <i className="bi bi-arrow-up-right"></i>
-    </div>
-</div>
 
 
                                     <div className="premium-resource-body">

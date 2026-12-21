@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -5,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 function AddResource() {
-
     const router = useRouter();
 
     const [categories, setCategories] = useState([]);
@@ -18,15 +18,57 @@ function AddResource() {
     const [ownerName, setOwnerName] = useState("");
     const [contact, setContact] = useState("");
 
+    // Image states
+    const [image, setImage] = useState(null);
+    const [imagePreview, setImagePreview] = useState("");
+
     const [loadingCategories, setLoadingCategories] = useState(true);
     const [saving, setSaving] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    // Clean up image preview URL
+    useEffect(() => {
+        return () => {
+            if (imagePreview) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
+
+    // Handle image selection
+    function handleImageChange(e) {
+        const selectedImage = e.target.files[0];
+
+        if (!selectedImage) return;
+
+        setError("");
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(selectedImage.type)) {
+            setError("Please select a JPG, PNG, or WEBP image.");
+            e.target.value = "";
+            return;
+        }
+
+        if (selectedImage.size > 5 * 1024 * 1024) {
+            setError("Image size must not exceed 5 MB.");
+            e.target.value = "";
+            return;
+        }
+
+        setImage(selectedImage);
+        setImagePreview(URL.createObjectURL(selectedImage));
+    }
+
     // Get categories from backend
     useEffect(() => {
-
         fetch("http://localhost:3001/api/categories")
             .then((response) => {
                 if (!response.ok) {
@@ -43,13 +85,10 @@ function AddResource() {
                 setError(error.message);
                 setLoadingCategories(false);
             });
-
     }, []);
-
 
     // Submit resource form
     function handleSubmit(e) {
-
         e.preventDefault();
 
         setError("");
@@ -60,31 +99,29 @@ function AddResource() {
             return;
         }
 
-        const resourceData = {
-            title: title.trim(),
-            categoryId: categoryId,
-            description: description.trim(),
-            condition: condition,
-            sharingType: sharingType,
-            ownerName: ownerName.trim(),
-            contact: contact.trim()
-        };
+        // Create FormData for image upload
+        const formData = new FormData();
+
+        formData.append("title", title.trim());
+        formData.append("categoryId", categoryId);
+        formData.append("description", description.trim());
+        formData.append("condition", condition);
+        formData.append("sharingType", sharingType);
+        formData.append("ownerName", ownerName.trim());
+        formData.append("contact", contact.trim());
+
+        if (image) {
+            formData.append("image", image);
+        }
 
         setSaving(true);
 
         fetch("http://localhost:3001/api/resources", {
             method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify(resourceData)
+            body: formData
         })
             .then((response) => {
-
                 return response.json().then((data) => {
-
                     if (!response.ok) {
                         throw new Error(
                             data.message || "Unable to add resource."
@@ -93,10 +130,8 @@ function AddResource() {
 
                     return data;
                 });
-
             })
             .then((data) => {
-
                 setSuccess("Your resource has been published successfully!");
 
                 setTitle("");
@@ -107,11 +142,13 @@ function AddResource() {
                 setOwnerName("");
                 setContact("");
 
+                setImage(null);
+                setImagePreview("");
+
                 // Navigate to the newly added resource
                 setTimeout(() => {
                     router.push(`/resources/${data.resource._id}`);
                 }, 1200);
-
             })
             .catch((error) => {
                 setError(error.message);
@@ -121,9 +158,7 @@ function AddResource() {
             });
     }
 
-
     return (
-
         <main className="add-resource-page">
 
             <div className="container">
@@ -149,7 +184,6 @@ function AddResource() {
 
                 </div>
 
-
                 {/* Form */}
                 <section className="add-resource-form-panel">
 
@@ -170,7 +204,6 @@ function AddResource() {
 
                     </div>
 
-
                     <form onSubmit={handleSubmit}>
 
                         {/* Resource Title */}
@@ -190,7 +223,6 @@ function AddResource() {
                             />
 
                         </div>
-
 
                         {/* Category and Condition */}
                         <div className="add-resource-form-grid">
@@ -234,7 +266,6 @@ function AddResource() {
 
                             </div>
 
-
                             <div className="add-resource-field">
 
                                 <label htmlFor="condition">
@@ -255,7 +286,6 @@ function AddResource() {
 
                         </div>
 
-
                         {/* Description */}
                         <div className="add-resource-field">
 
@@ -274,6 +304,59 @@ function AddResource() {
 
                         </div>
 
+                        {/* Resource Image */}
+                        <div className="add-resource-field">
+
+                            <label htmlFor="resourceImage">
+                                Resource Image
+                            </label>
+
+                            <input
+                                type="file"
+                                id="resourceImage"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleImageChange}
+                            />
+
+                            <small>
+                                Select a JPG, PNG, or WEBP image. Maximum size: 5 MB.
+                            </small>
+
+                            {imagePreview && (
+                                <div style={{ marginTop: "15px" }}>
+                                    <p>Image Preview:</p>
+
+                                    <img
+                                        src={imagePreview}
+                                        alt="Selected resource preview"
+                                        style={{
+                                            width: "180px",
+                                            height: "150px",
+                                            objectFit: "cover",
+                                            borderRadius: "10px",
+                                            border: "1px solid #ddd"
+                                        }}
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setImage(null);
+                                            setImagePreview("");
+                                            document.getElementById("resourceImage").value = "";
+                                        }}
+                                        style={{
+                                            display: "block",
+                                            marginTop: "8px",
+                                            cursor: "pointer"
+                                        }}
+                                    >
+                                        Remove Image
+                                    </button>
+                                </div>
+                            )}
+
+                        </div>
 
                         {/* Sharing Type */}
                         <div className="add-resource-field">
@@ -305,7 +388,6 @@ function AddResource() {
                                     </span>
                                 </label>
 
-
                                 <label className={
                                     sharingType === "Borrow"
                                         ? "sharing-option selected"
@@ -326,7 +408,6 @@ function AddResource() {
                                         <small>Lend it temporarily</small>
                                     </span>
                                 </label>
-
 
                                 <label className={
                                     sharingType === "Exchange"
@@ -353,7 +434,6 @@ function AddResource() {
 
                         </div>
 
-
                         {/* Owner Details */}
                         <div className="add-resource-divider"></div>
 
@@ -369,7 +449,6 @@ function AddResource() {
                             </div>
 
                         </div>
-
 
                         <div className="add-resource-form-grid">
 
@@ -390,7 +469,6 @@ function AddResource() {
 
                             </div>
 
-
                             <div className="add-resource-field">
 
                                 <label htmlFor="contact">
@@ -410,7 +488,6 @@ function AddResource() {
 
                         </div>
 
-
                         {/* Messages */}
                         {error && (
                             <div className="add-resource-alert error">
@@ -425,7 +502,6 @@ function AddResource() {
                                 {success}
                             </div>
                         )}
-
 
                         {/* Submit */}
                         <div className="add-resource-submit-area">
@@ -459,9 +535,7 @@ function AddResource() {
             </div>
 
         </main>
-
     );
-
 }
 
 export default AddResource;

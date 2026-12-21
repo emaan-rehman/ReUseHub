@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -19,12 +20,25 @@ function EditResource() {
     const [ownerName, setOwnerName] = useState("");
     const [contact, setContact] = useState("");
 
+    // Image states
+    const [imageUrl, setImageUrl] = useState("");
+    const [image, setImage] = useState(null);
+    const [imagePreview, setImagePreview] = useState("");
+
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    // Clean up preview URL
+    useEffect(() => {
+        return () => {
+            if (imagePreview) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
 
     // Get resource and categories
     useEffect(() => {
@@ -58,6 +72,8 @@ function EditResource() {
                 setOwnerName(resource.ownerName);
                 setContact(resource.contact);
 
+                // Load existing image
+                setImageUrl(resource.imageUrl || "");
                 setLoading(false);
             })
             .catch((error) => {
@@ -67,6 +83,36 @@ function EditResource() {
 
     }, [id]);
 
+    // Handle new image selection
+    function handleImageChange(e) {
+
+        const selectedImage = e.target.files[0];
+
+        if (!selectedImage) return;
+
+        setError("");
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(selectedImage.type)) {
+            setError("Please select a JPG, PNG, or WEBP image.");
+            e.target.value = "";
+            return;
+        }
+
+        if (selectedImage.size > 5 * 1024 * 1024) {
+            setError("Image size must not exceed 5 MB.");
+            e.target.value = "";
+            return;
+        }
+
+        setImage(selectedImage);
+        setImagePreview(URL.createObjectURL(selectedImage));
+    }
 
     // Update resource
     function handleSubmit(e) {
@@ -81,27 +127,27 @@ function EditResource() {
             return;
         }
 
-        const updatedResource = {
-            title: title.trim(),
-            categoryId: categoryId,
-            description: description.trim(),
-            condition: condition,
-            sharingType: sharingType,
-            ownerName: ownerName.trim(),
-            contact: contact.trim()
-        };
+        // FormData supports image upload
+        const formData = new FormData();
+
+        formData.append("title", title.trim());
+        formData.append("categoryId", categoryId);
+        formData.append("description", description.trim());
+        formData.append("condition", condition);
+        formData.append("sharingType", sharingType);
+        formData.append("ownerName", ownerName.trim());
+        formData.append("contact", contact.trim());
+
+        if (image) {
+            formData.append("image", image);
+        }
 
         setSaving(true);
 
         fetch(`http://localhost:3001/api/resources/${id}`, {
 
             method: "PUT",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify(updatedResource)
+            body: formData
 
         })
             .then((response) => {
@@ -135,7 +181,6 @@ function EditResource() {
             });
     }
 
-
     if (loading) {
         return (
             <main className="edit-resource-page">
@@ -146,7 +191,6 @@ function EditResource() {
             </main>
         );
     }
-
 
     if (error && !title) {
         return (
@@ -167,7 +211,6 @@ function EditResource() {
             </main>
         );
     }
-
 
     return (
 
@@ -197,7 +240,6 @@ function EditResource() {
 
                 </div>
 
-
                 {/* Form */}
                 <section className="edit-resource-form-panel">
 
@@ -211,7 +253,6 @@ function EditResource() {
                         <i className="bi bi-pencil-square"></i>
 
                     </div>
-
 
                     <form onSubmit={handleSubmit}>
 
@@ -230,7 +271,6 @@ function EditResource() {
                             />
 
                         </div>
-
 
                         <div className="edit-resource-grid">
 
@@ -264,7 +304,6 @@ function EditResource() {
 
                             </div>
 
-
                             <div className="edit-resource-field">
 
                                 <label htmlFor="editCondition">
@@ -285,7 +324,6 @@ function EditResource() {
 
                         </div>
 
-
                         <div className="edit-resource-field">
 
                             <label htmlFor="editDescription">
@@ -302,6 +340,52 @@ function EditResource() {
 
                         </div>
 
+                        {/* Resource Image */}
+                        <div className="edit-resource-field">
+
+                            <label htmlFor="editImage">
+                                Resource Image
+                            </label>
+
+                            {(imagePreview || imageUrl) && (
+                                <div style={{ marginBottom: "15px" }}>
+
+                                    <img
+                                        src={imagePreview || imageUrl}
+                                        alt="Resource preview"
+                                        style={{
+                                            width: "200px",
+                                            height: "200px",
+                                            objectFit: "contain",
+                                            background: "#f7f5ef",
+                                            borderRadius: "10px",
+                                            border: "1px solid #ddd"
+                                        }}
+                                    />
+
+                                    <p style={{ fontSize: "12px" }}>
+                                        {imagePreview
+                                            ? "New image preview"
+                                            : "Current resource image"
+                                        }
+                                    </p>
+
+                                </div>
+                            )}
+
+                            <input
+                                type="file"
+                                id="editImage"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleImageChange}
+                            />
+
+                            <small>
+                                Select a new JPG, PNG, or WEBP image to replace
+                                the current one. Maximum size: 5 MB.
+                            </small>
+
+                        </div>
 
                         <div className="edit-resource-field">
 
@@ -321,9 +405,7 @@ function EditResource() {
 
                         </div>
 
-
                         <div className="edit-resource-divider"></div>
-
 
                         <div className="edit-resource-form-title owner-edit-title">
 
@@ -333,7 +415,6 @@ function EditResource() {
                             </div>
 
                         </div>
-
 
                         <div className="edit-resource-grid">
 
@@ -353,7 +434,6 @@ function EditResource() {
 
                             </div>
 
-
                             <div className="edit-resource-field">
 
                                 <label htmlFor="editContact">
@@ -372,7 +452,6 @@ function EditResource() {
 
                         </div>
 
-
                         {error && (
                             <div className="edit-resource-alert error">
                                 <i className="bi bi-exclamation-circle"></i>
@@ -386,7 +465,6 @@ function EditResource() {
                                 {success}
                             </div>
                         )}
-
 
                         <div className="edit-resource-actions">
 
