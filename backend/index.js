@@ -1,6 +1,7 @@
-
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+
 require("dotenv").config();
 
 const connectDB = require("./connection");
@@ -8,14 +9,24 @@ const connectDB = require("./connection");
 const resourceRoutes = require("./routes/resourceRoutes");
 const requestRoutes = require("./routes/requestRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
+const authRoutes = require("./routes/authRoutes");
+
 const app = express();
 
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: "http://localhost:3000",
+    credentials: true
+}));
+
 app.use(express.json());
+app.use(cookieParser());
 
 // MongoDB Connection
 connectDB();
+
+// Authentication Routes
+app.use("/api/auth", authRoutes);
 
 // Resource Routes
 app.use("/api/resources", resourceRoutes);
@@ -25,6 +36,7 @@ app.use("/api/requests", requestRoutes);
 
 // Category Routes
 app.use("/api/categories", categoryRoutes);
+
 // Home Route
 app.get("/", (req, res) => {
     res.send("Welcome to ReUseHub Backend API!");

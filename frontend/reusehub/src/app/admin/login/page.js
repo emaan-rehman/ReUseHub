@@ -10,22 +10,50 @@ export default function AdminLogin() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-    function handleLogin(e) {
+    async function handleLogin(e) {
 
         e.preventDefault();
 
-        if (username === "admin" && password === "admin123") {
+        setError("");
+        setLoading(true);
 
-            sessionStorage.setItem("isAdmin", "true");
+        try {
+
+            const response = await fetch(
+                "http://localhost:3001/api/auth/login",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "include",
+                    body: JSON.stringify({
+                        username,
+                        password
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message);
+            }
 
             router.push("/admin");
 
-        } else {
+        } catch (error) {
 
-            setError("Invalid username or password");
+            setError(error.message);
+
+        } finally {
+
+            setLoading(false);
 
         }
+
     }
 
     return (
@@ -72,8 +100,8 @@ export default function AdminLogin() {
                         <p className="login-error">{error}</p>
                     )}
 
-                    <button type="submit">
-                        Login
+                    <button type="submit" disabled={loading}>
+                        {loading ? "Logging in..." : "Login"}
                     </button>
 
                 </form>

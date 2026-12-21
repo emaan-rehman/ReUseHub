@@ -5,7 +5,9 @@ const router = express.Router();
 const Category = require("../models/category");
 const Resource = require("../models/Resource");
 
-// 1. GET - Get All Categories
+const verifyAdmin = require("../middleware/authMiddleware");
+
+// 1. GET - Get All Categories (Public)
 router.get("/", (req, res) => {
 
     Category.find()
@@ -20,8 +22,8 @@ router.get("/", (req, res) => {
 
 });
 
-// 2. POST - Add New Category
-router.post("/", (req, res) => {
+// 2. POST - Add New Category (Admin Only)
+router.post("/", verifyAdmin, (req, res) => {
 
     const newCategory = new Category({
         categoryName: req.body.categoryName,
@@ -45,8 +47,8 @@ router.post("/", (req, res) => {
 
 });
 
-// 3. PUT - Update Category
-router.put("/:id", (req, res) => {
+// 3. PUT - Update Category (Admin Only)
+router.put("/:id", verifyAdmin, (req, res) => {
 
     Category.findByIdAndUpdate(
         req.params.id,
@@ -75,8 +77,8 @@ router.put("/:id", (req, res) => {
 
 });
 
-// 4. DELETE - Delete Category
-router.delete("/:id", (req, res) => {
+// 4. DELETE - Delete Category (Admin Only)
+router.delete("/:id", verifyAdmin, (req, res) => {
 
     Resource.findOne({ categoryId: req.params.id })
         .then((resource) => {

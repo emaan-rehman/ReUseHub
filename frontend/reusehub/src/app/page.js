@@ -59,7 +59,7 @@ function Home() {
             number: "03",
             title: "Connect & Share",
             description: "Connect with the resource owner and give useful items a second life.",
-            icon: "bi-handshake"
+            icon: "bi bi-share-fill"
         }
     ];
 

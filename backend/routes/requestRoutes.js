@@ -5,8 +5,10 @@ const router = express.Router();
 const Request = require("../models/Request");
 const Resource = require("../models/Resource");
 
+const verifyAdmin = require("../middleware/authMiddleware");
 
-// 1. GET - Get All Requests
+
+// 1. GET - Get All Requests (Public)
 router.get("/", (req, res) => {
 
     Request.find()
@@ -15,13 +17,15 @@ router.get("/", (req, res) => {
             res.json(requests);
         })
         .catch((error) => {
-            res.status(500).json({ message: error.message });
+            res.status(500).json({
+                message: error.message
+            });
         });
 
 });
 
 
-// 2. GET - Get Single Request
+// 2. GET - Get Single Request (Public)
 router.get("/:id", (req, res) => {
 
     Request.findById(req.params.id)
@@ -38,13 +42,15 @@ router.get("/:id", (req, res) => {
 
         })
         .catch((error) => {
-            res.status(500).json({ message: error.message });
+            res.status(500).json({
+                message: error.message
+            });
         });
 
 });
 
 
-// 3. POST - Submit New Request
+// 3. POST - Submit New Request (Public)
 router.post("/", (req, res) => {
 
     Resource.findById(req.body.resourceId)
@@ -96,14 +102,16 @@ router.post("/", (req, res) => {
 
         })
         .catch((error) => {
-            res.status(400).json({ message: error.message });
+            res.status(400).json({
+                message: error.message
+            });
         });
 
 });
 
 
-// 4. PUT - Update Request Status
-router.put("/:id/status", (req, res) => {
+// 4. PUT - Update Request Status (Admin Only)
+router.put("/:id/status", verifyAdmin, (req, res) => {
 
     const newStatus = req.body.status;
 
@@ -135,13 +143,13 @@ router.put("/:id/status", (req, res) => {
 
             if (newStatus === "Approved") {
 
-                if (!request.resourceId ||
-                    request.resourceId.availability !== "Available") {
-
+                if (
+                    !request.resourceId ||
+                    request.resourceId.availability !== "Available"
+                ) {
                     return res.status(400).json({
                         message: "Resource is no longer available"
                     });
-
                 }
 
                 Resource.findByIdAndUpdate(
@@ -149,26 +157,33 @@ router.put("/:id/status", (req, res) => {
                     { availability: "Reserved" },
                     { new: true }
                 )
-                .then(() => {
-
-                    Request.updateMany(
-                        {
-                            resourceId: request.resourceId._id,
-                            _id: { $ne: request._id },
-                            status: "Pending"
-                        },
-                        { status: "Rejected" }
-                    )
                     .then(() => {
 
-                        request.status = "Approved";
+                        Request.updateMany(
+                            {
+                                resourceId: request.resourceId._id,
+                                _id: { $ne: request._id },
+                                status: "Pending"
+                            },
+                            { status: "Rejected" }
+                        )
+                            .then(() => {
 
-                        request.save()
-                            .then((updatedRequest) => {
-                                res.json({
-                                    message: "Request approved successfully!",
-                                    request: updatedRequest
-                                });
+                                request.status = "Approved";
+
+                                request.save()
+                                    .then((updatedRequest) => {
+                                        res.json({
+                                            message: "Request approved successfully!",
+                                            request: updatedRequest
+                                        });
+                                    })
+                                    .catch((error) => {
+                                        res.status(400).json({
+                                            message: error.message
+                                        });
+                                    });
+
                             })
                             .catch((error) => {
                                 res.status(400).json({
@@ -183,15 +198,7 @@ router.put("/:id/status", (req, res) => {
                         });
                     });
 
-                })
-                .catch((error) => {
-                    res.status(400).json({
-                        message: error.message
-                    });
-                });
-
             }
-
 
             else if (newStatus === "Rejected") {
 
@@ -212,7 +219,6 @@ router.put("/:id/status", (req, res) => {
 
             }
 
-
             else if (newStatus === "Completed") {
 
                 if (request.status !== "Approved") {
@@ -232,29 +238,29 @@ router.put("/:id/status", (req, res) => {
                     { availability: "Unavailable" },
                     { new: true }
                 )
-                .then(() => {
+                    .then(() => {
 
-                    request.status = "Completed";
+                        request.status = "Completed";
 
-                    request.save()
-                        .then((updatedRequest) => {
-                            res.json({
-                                message: "Request completed successfully!",
-                                request: updatedRequest
+                        request.save()
+                            .then((updatedRequest) => {
+                                res.json({
+                                    message: "Request completed successfully!",
+                                    request: updatedRequest
+                                });
+                            })
+                            .catch((error) => {
+                                res.status(400).json({
+                                    message: error.message
+                                });
                             });
-                        })
-                        .catch((error) => {
-                            res.status(400).json({
-                                message: error.message
-                            });
+
+                    })
+                    .catch((error) => {
+                        res.status(400).json({
+                            message: error.message
                         });
-
-                })
-                .catch((error) => {
-                    res.status(400).json({
-                        message: error.message
                     });
-                });
 
             }
 
@@ -268,8 +274,8 @@ router.put("/:id/status", (req, res) => {
 });
 
 
-// 5. DELETE - Delete Request
-router.delete("/:id", (req, res) => {
+// 5. DELETE - Delete Request (Admin Only)
+router.delete("/:id", verifyAdmin, (req, res) => {
 
     Request.findByIdAndDelete(req.params.id)
         .then((request) => {
@@ -286,7 +292,9 @@ router.delete("/:id", (req, res) => {
 
         })
         .catch((error) => {
-            res.status(500).json({ message: error.message });
+            res.status(500).json({
+                message: error.message
+            });
         });
 
 });

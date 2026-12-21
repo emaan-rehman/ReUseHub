@@ -3,8 +3,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function AdminDashboard() {
+
+    const router = useRouter();
 
     const [resources, setResources] = useState([]);
     const [requests, setRequests] = useState([]);
@@ -13,29 +16,46 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    // Fetch All Admin Dashboard Data
+    // Check Admin Authentication and Fetch Dashboard Data
     useEffect(() => {
 
-        Promise.all([
-            fetch("http://localhost:3001/api/resources"),
-            fetch("http://localhost:3001/api/requests"),
-            fetch("http://localhost:3001/api/categories")
-        ])
+        fetch("http://localhost:3001/api/auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    router.replace("/admin/login");
+                    throw new Error("Authentication required.");
+                }
+
+                return response.json();
+
+            })
+            .then((authData) => {
+
+                if (!authData.authenticated) {
+                    router.replace("/admin/login");
+                    throw new Error("Authentication required.");
+                }
+
+                // Fetch Dashboard Data
+                return Promise.all([
+                    fetch("http://localhost:3001/api/resources"),
+                    fetch("http://localhost:3001/api/requests"),
+                    fetch("http://localhost:3001/api/categories")
+                ]);
+
+            })
             .then((responses) => {
 
-                if (
-                    !responses[0].ok ||
-                    !responses[1].ok ||
-                    !responses[2].ok
-                ) {
+                if (responses.some((response) => !response.ok)) {
                     throw new Error("Unable to load admin dashboard.");
                 }
 
-                return Promise.all([
-                    responses[0].json(),
-                    responses[1].json(),
-                    responses[2].json()
-                ]);
+                return Promise.all(
+                    responses.map((response) => response.json())
+                );
 
             })
             .then((data) => {
@@ -48,11 +68,42 @@ export default function AdminDashboard() {
 
             })
             .catch((error) => {
-                setError(error.message);
+
+                if (error.message !== "Authentication required.") {
+                    setError(error.message);
+                }
+
                 setLoading(false);
+
             });
 
-    }, []);
+    }, [router]);
+
+
+    // Admin Logout
+    function handleLogout() {
+
+        fetch("http://localhost:3001/api/auth/logout", {
+            method: "POST",
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    throw new Error("Logout failed.");
+                }
+
+                router.replace("/admin/login");
+
+            })
+            .catch((error) => {
+
+                setError("Unable to logout. Please try again.");
+
+            });
+
+    }
+
 
     // Statistics
     const availableResources = resources.filter(
@@ -79,6 +130,7 @@ export default function AdminDashboard() {
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         .slice(0, 5);
 
+
     if (loading) {
         return (
             <div className="admin-loading">
@@ -97,6 +149,7 @@ export default function AdminDashboard() {
             </div>
         );
     }
+
 
     return (
 
@@ -120,10 +173,36 @@ export default function AdminDashboard() {
                         </p>
                     </div>
 
-                    <span className="admin-role">
-                        <i className="bi bi-shield-check"></i>
-                        Administrator
-                    </span>
+                    <div style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "12px",
+                        flexWrap: "wrap"
+                    }}>
+
+                        <span className="admin-role">
+                            <i className="bi bi-shield-check"></i>
+                            Administrator
+                        </span>
+
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            style={{
+                                padding: "10px 18px",
+                                border: "1px solid #236B50",
+                                borderRadius: "8px",
+                                background: "transparent",
+                                color: "#236B50",
+                                cursor: "pointer",
+                                fontWeight: "600"
+                            }}
+                        >
+                            <i className="bi bi-box-arrow-right"></i>
+                            {" "}Logout
+                        </button>
+
+                    </div>
 
                 </section>
 
@@ -413,4 +492,5 @@ export default function AdminDashboard() {
         </main>
 
     );
+
 }
