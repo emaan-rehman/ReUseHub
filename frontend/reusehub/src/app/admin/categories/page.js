@@ -1,9 +1,13 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function AdminCategories() {
+
+    const router = useRouter();
 
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -16,11 +20,41 @@ function AdminCategories() {
     const [success, setSuccess] = useState("");
     const [saving, setSaving] = useState(false);
 
+    // Check Admin Authentication
+    useEffect(() => {
+
+        fetch("http://localhost:3001/api/auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    throw new Error("Authentication required.");
+                }
+
+                return response.json();
+            })
+            .then((data) => {
+
+                if (!data.authenticated) {
+                    router.replace("/admin/login");
+                    return;
+                }
+
+                fetchCategories();
+            })
+            .catch(() => {
+                router.replace("/admin/login");
+            });
+
+    }, []);
+
     // Get all categories
     function fetchCategories() {
 
         fetch("http://localhost:3001/api/categories")
             .then((response) => {
+
                 if (!response.ok) {
                     throw new Error("Unable to load categories.");
                 }
@@ -36,10 +70,6 @@ function AdminCategories() {
                 setLoading(false);
             });
     }
-
-    useEffect(() => {
-        fetchCategories();
-    }, []);
 
     // Clear the form
     function resetForm() {
@@ -78,13 +108,20 @@ function AdminCategories() {
 
         fetch(url, {
             method: method,
+            credentials: "include",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify(categoryData)
         })
             .then((response) => {
+
                 return response.json().then((data) => {
+
+                    if (response.status === 401 || response.status === 403) {
+                        router.replace("/admin/login");
+                        throw new Error("Admin authentication required.");
+                    }
 
                     if (!response.ok) {
                         throw new Error(data.message || "Something went wrong.");
@@ -93,7 +130,7 @@ function AdminCategories() {
                     return data;
                 });
             })
-            .then((data) => {
+            .then(() => {
 
                 setSuccess(
                     editId
@@ -103,7 +140,6 @@ function AdminCategories() {
 
                 resetForm();
 
-                // Reload categories
                 fetchCategories();
             })
             .catch((error) => {
@@ -142,10 +178,17 @@ function AdminCategories() {
         }
 
         fetch(`http://localhost:3001/api/categories/${id}`, {
-            method: "DELETE"
+            method: "DELETE",
+            credentials: "include"
         })
             .then((response) => {
+
                 return response.json().then((data) => {
+
+                    if (response.status === 401 || response.status === 403) {
+                        router.replace("/admin/login");
+                        throw new Error("Admin authentication required.");
+                    }
 
                     if (!response.ok) {
                         throw new Error(data.message || "Unable to delete category.");
@@ -156,8 +199,10 @@ function AdminCategories() {
             })
             .then(() => {
 
-                setCategories(
-                    categories.filter((category) => category._id !== id)
+                setCategories((previousCategories) =>
+                    previousCategories.filter(
+                        (category) => category._id !== id
+                    )
                 );
 
                 setSuccess("Category deleted successfully!");

@@ -1,9 +1,13 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function AdminResources() {
+
+    const router = useRouter();
 
     const [resources, setResources] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -32,9 +36,43 @@ function AdminResources() {
             });
     }
 
+    // Check Admin Authentication
     useEffect(() => {
-        fetchResources();
-    }, []);
+
+        fetch("http://localhost:3001/api/auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    router.replace("/admin/login");
+                    throw new Error("Authentication required.");
+                }
+
+                return response.json();
+
+            })
+            .then((data) => {
+
+                if (!data.authenticated) {
+                    router.replace("/admin/login");
+                    throw new Error("Authentication required.");
+                }
+
+                fetchResources();
+
+            })
+            .catch((error) => {
+
+                if (error.message !== "Authentication required.") {
+                    setError(error.message);
+                    setLoading(false);
+                }
+
+            });
+
+    }, [router]);
+
 
     // Delete a resource
     function deleteResource(id) {
@@ -48,26 +86,44 @@ function AdminResources() {
         }
 
         fetch(`http://localhost:3001/api/resources/${id}`, {
-            method: "DELETE"
+            method: "DELETE",
+            credentials: "include"
         })
             .then((response) => {
+
+                if (response.status === 401 || response.status === 403) {
+                    router.replace("/admin/login");
+                    throw new Error("Admin authentication required.");
+                }
+
                 if (!response.ok) {
                     throw new Error("Unable to delete this resource.");
                 }
 
                 return response.json();
+
             })
             .then(() => {
-                setResources(
-                    resources.filter((resource) => resource._id !== id)
+
+                setResources((previousResources) =>
+                    previousResources.filter(
+                        (resource) => resource._id !== id
+                    )
                 );
 
                 alert("Resource deleted successfully!");
+
             })
             .catch((error) => {
-                alert(error.message);
+
+                if (error.message !== "Admin authentication required.") {
+                    alert(error.message);
+                }
+
             });
+
     }
+
 
     // Search and filter resources
     const filteredResources = resources.filter((resource) => {
@@ -85,6 +141,7 @@ function AdminResources() {
 
         return searchMatch && availabilityMatch;
     });
+
 
     return (
 

@@ -3,8 +3,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function AdminRequests() {
+
+    const router = useRouter();
 
     const [requests, setRequests] = useState([]);
     const [search, setSearch] = useState("");
@@ -13,14 +16,45 @@ function AdminRequests() {
     const [actionId, setActionId] = useState("");
     const [error, setError] = useState("");
 
+    // Check Admin Authentication
+    useEffect(() => {
+
+        fetch("http://localhost:3001/api/auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    throw new Error("Authentication required.");
+                }
+
+                return response.json();
+            })
+            .then((data) => {
+
+                if (!data.authenticated) {
+                    router.replace("/admin/login");
+                    return;
+                }
+
+                fetchRequests();
+            })
+            .catch(() => {
+                router.replace("/admin/login");
+            });
+
+    }, []);
+
     // Get All Requests
     function fetchRequests() {
 
         fetch("http://localhost:3001/api/requests")
             .then((response) => {
+
                 if (!response.ok) {
-                    throw new Error("Unable to fetch requests");
+                    throw new Error("Unable to fetch requests.");
                 }
+
                 return response.json();
             })
             .then((data) => {
@@ -34,10 +68,6 @@ function AdminRequests() {
 
     }
 
-    useEffect(() => {
-        fetchRequests();
-    }, []);
-
     // Update Request Status
     function updateStatus(id, status) {
 
@@ -50,16 +80,25 @@ function AdminRequests() {
 
         fetch(`http://localhost:3001/api/requests/${id}/status`, {
             method: "PUT",
+            credentials: "include",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({ status: status })
         })
             .then((response) => {
+
                 return response.json().then((data) => {
-                    if (!response.ok) {
-                        throw new Error(data.message || "Unable to update request");
+
+                    if (response.status === 401 || response.status === 403) {
+                        router.replace("/admin/login");
+                        throw new Error("Admin authentication required.");
                     }
+
+                    if (!response.ok) {
+                        throw new Error(data.message || "Unable to update request.");
+                    }
+
                     return data;
                 });
             })
