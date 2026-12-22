@@ -10,7 +10,7 @@ const resourceRoutes = require("./routes/resourceRoutes");
 const requestRoutes = require("./routes/requestRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const authRoutes = require("./routes/authRoutes");
-
+const studentAuthRoutes = require("./routes/studentAuthRoutes");
 const app = express();
 
 // Middleware
@@ -27,7 +27,8 @@ connectDB();
 
 // Authentication Routes
 app.use("/api/auth", authRoutes);
-
+// Student Authentication Routes
+app.use("/api/student-auth", studentAuthRoutes);
 // Resource Routes
 app.use("/api/resources", resourceRoutes);
 

@@ -36,6 +36,13 @@ const resourceSchema = new mongoose.Schema({
         required: true
     },
 
+    // Student who added this resource
+    ownerId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Student",
+        default: null
+    },
+
     contact: {
         type: String,
         required: true
@@ -47,7 +54,6 @@ const resourceSchema = new mongoose.Schema({
         default: "Available"
     },
 
-    // Resource image information
     imageUrl: {
         type: String,
         default: ""
