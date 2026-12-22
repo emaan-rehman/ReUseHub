@@ -45,28 +45,40 @@ function AdminRequests() {
 
     }, []);
 
-    // Get All Requests
-    function fetchRequests() {
+ // Get All Requests
+function fetchRequests() {
 
-        fetch("http://localhost:3001/api/requests")
-            .then((response) => {
+    fetch("http://localhost:3001/api/requests", {
+        credentials: "include"
+    })
+        .then((response) => {
 
-                if (!response.ok) {
-                    throw new Error("Unable to fetch requests.");
-                }
+            if (response.status === 401 || response.status === 403) {
+                router.replace("/admin/login");
+                throw new Error("Admin authentication required.");
+            }
 
-                return response.json();
-            })
-            .then((data) => {
-                setRequests(data);
-                setLoading(false);
-            })
-            .catch((error) => {
-                setError(error.message);
-                setLoading(false);
-            });
+            if (!response.ok) {
+                throw new Error("Unable to fetch requests.");
+            }
 
-    }
+            return response.json();
+
+        })
+        .then((data) => {
+
+            setRequests(data);
+            setLoading(false);
+
+        })
+        .catch((error) => {
+
+            setError(error.message);
+            setLoading(false);
+
+        });
+
+}
 
     // Update Request Status
     function updateStatus(id, status) {
