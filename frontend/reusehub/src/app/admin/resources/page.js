@@ -11,6 +11,7 @@ function AdminResources() {
 
     const [resources, setResources] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [students, setStudents] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -29,7 +30,7 @@ function AdminResources() {
     const [description, setDescription] = useState("");
     const [condition, setCondition] = useState("Good");
     const [sharingType, setSharingType] = useState("Free");
-    const [ownerName, setOwnerName] = useState("");
+    const [ownerId, setOwnerId] = useState("");
     const [contact, setContact] = useState("");
     const [image, setImage] = useState(null);
 
@@ -89,8 +90,11 @@ function AdminResources() {
                 }
 
                 // Fetch Categories
-                return fetch("http://localhost:3001/api/categories")
-                    .then((response) => {
+                return Promise.all([
+
+                    fetch("http://localhost:3001/api/categories", {
+                        credentials: "include"
+                    }).then((response) => {
 
                         if (!response.ok) {
                             throw new Error("Failed to load categories.");
@@ -98,14 +102,29 @@ function AdminResources() {
 
                         return response.json();
 
-                    });
+                    }),
+
+                    // Fetch Registered Students
+                    fetch("http://localhost:3001/api/resources/students", {
+                        credentials: "include"
+                    }).then((response) => {
+
+                        if (!response.ok) {
+                            throw new Error("Failed to load registered students.");
+                        }
+
+                        return response.json();
+
+                    })
+
+                ]);
 
             })
-            .then((data) => {
+            .then(([categoryData, studentData]) => {
 
-                if (!data) return;
+                setCategories(categoryData);
+                setStudents(studentData);
 
-                setCategories(data);
                 fetchResources();
 
             })
@@ -129,7 +148,7 @@ function AdminResources() {
         setDescription("");
         setCondition("Good");
         setSharingType("Free");
-        setOwnerName("");
+        setOwnerId("");
         setContact("");
         setImage(null);
         setFormError("");
@@ -145,8 +164,8 @@ function AdminResources() {
         setFormError("");
         setSuccess("");
 
-        if (!ownerName.trim()) {
-            setFormError("Please enter the resource owner's name.");
+        if (!ownerId) {
+            setFormError("Please select an owner student.");
             return;
         }
 
@@ -162,7 +181,10 @@ function AdminResources() {
         formData.append("description", description);
         formData.append("condition", condition);
         formData.append("sharingType", sharingType);
-        formData.append("ownerName", ownerName);
+
+        // Send selected student's MongoDB ID
+        formData.append("ownerId", ownerId);
+
         formData.append("contact", contact);
 
         if (image) {
@@ -174,6 +196,9 @@ function AdminResources() {
         fetch("http://localhost:3001/api/resources", {
             method: "POST",
             credentials: "include",
+            headers: {
+                "x-auth-role": "admin"
+            },
             body: formData
         })
             .then((response) => {
@@ -189,7 +214,7 @@ function AdminResources() {
                 });
 
             })
-            .then((data) => {
+            .then(() => {
 
                 setSuccess("Resource added successfully!");
 
@@ -362,7 +387,7 @@ function AdminResources() {
                             <div>
                                 <h2>Add New Resource</h2>
                                 <p>
-                                    Admin can list a resource on behalf of any owner.
+                                    Admin can list a resource on behalf of any registered student.
                                 </p>
                             </div>
                         </div>
@@ -406,16 +431,36 @@ function AdminResources() {
                                 </select>
                             </div>
 
+
+                            {/* Owner Student Dropdown */}
                             <div>
-                                <label>Owner Name *</label>
-                                <input
-                                    type="text"
-                                    value={ownerName}
-                                    onChange={(e) => setOwnerName(e.target.value)}
-                                    placeholder="Enter owner's name"
+                                <label>Owner Student *</label>
+
+                                <select
+                                    value={ownerId}
+                                    onChange={(e) => setOwnerId(e.target.value)}
                                     required
-                                />
+                                >
+                                    <option value="">Select Owner Student</option>
+
+                                    {students.map((student) => (
+                                        <option
+                                            key={student._id}
+                                            value={student._id}
+                                        >
+                                            {student.name} ({student.email})
+                                        </option>
+                                    ))}
+
+                                </select>
+
+                                {students.length === 0 && (
+                                    <small style={{ color: "#c62828" }}>
+                                        No registered students found.
+                                    </small>
+                                )}
                             </div>
+
 
                             <div>
                                 <label>Contact Information *</label>
@@ -490,14 +535,14 @@ function AdminResources() {
 
                                 <button
                                     type="submit"
-                                    disabled={submitting}
+                                    disabled={submitting || students.length === 0}
                                     style={{
                                         padding: "12px 22px",
                                         background: "#236B50",
                                         color: "white",
                                         border: "none",
                                         borderRadius: "8px",
-                                        cursor: "pointer"
+                                        cursor: submitting ? "not-allowed" : "pointer"
                                     }}
                                 >
                                     {submitting ? "Adding..." : "Add Resource"}

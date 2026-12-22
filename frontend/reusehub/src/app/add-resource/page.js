@@ -150,6 +150,9 @@ function AddResource() {
         fetch("http://localhost:3001/api/resources", {
             method: "POST",
             credentials: "include",
+            headers: {
+                "x-auth-role": "student"
+            },
             body: formData
         })
             .then((response) => {
@@ -198,7 +201,7 @@ function AddResource() {
         );
     }
 
-    // Do not show the form if authentication failed
+    // Do not show form if authentication failed
     if (!isAuthenticated) {
         return null;
     }

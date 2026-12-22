@@ -14,7 +14,7 @@ const storage = multer.memoryStorage();
 const upload = multer({
     storage: storage,
     limits: {
-        fileSize: 5 * 1024 * 1024 // 5 MB
+        fileSize: 5 * 1024 * 1024
     },
     fileFilter: (req, file, cb) => {
 
@@ -60,40 +60,18 @@ const uploadToCloudinary = (fileBuffer) => {
 };
 
 
-// Authentication Helper (Admin First)
-const identifyUser = async (req) => {
+// Authentication Helper
+const identifyUser = async (req, preferredRole = null) => {
 
     let student = null;
     let isAdmin = false;
 
-    // Check Admin Login First
-    const adminToken = req.cookies.token;
-
-    if (adminToken) {
-
-        try {
-            const decoded = jwt.verify(
-                adminToken,
-                process.env.JWT_SECRET
-            );
-
-            if (decoded.role === "admin") {
-                isAdmin = true;
-            }
-
-        } catch (error) {
-            // Continue checking student login
-        }
-
-    }
-
-    // Check Student Login if Admin is not authenticated
-    if (!isAdmin) {
+    // Student authentication
+    if (preferredRole === "student") {
 
         const studentToken = req.cookies.studentToken;
 
         if (studentToken) {
-
             try {
                 const decoded = jwt.verify(
                     studentToken,
@@ -107,15 +85,81 @@ const identifyUser = async (req) => {
             } catch (error) {
                 // Invalid student token
             }
-
         }
 
+        return { student, isAdmin: false };
+    }
+
+
+    // Admin authentication
+    if (preferredRole === "admin") {
+
+        const adminToken = req.cookies.token;
+
+        if (adminToken) {
+            try {
+                const decoded = jwt.verify(
+                    adminToken,
+                    process.env.JWT_SECRET
+                );
+
+                if (decoded.role === "admin") {
+                    isAdmin = true;
+                }
+
+            } catch (error) {
+                // Invalid admin token
+            }
+        }
+
+        return { student: null, isAdmin };
+    }
+
+
+    // Default authentication for PUT and DELETE
+    const adminToken = req.cookies.token;
+
+    if (adminToken) {
+        try {
+            const decoded = jwt.verify(
+                adminToken,
+                process.env.JWT_SECRET
+            );
+
+            if (decoded.role === "admin") {
+                isAdmin = true;
+            }
+
+        } catch (error) {
+            // Continue checking student login
+        }
+    }
+
+
+    if (!isAdmin) {
+
+        const studentToken = req.cookies.studentToken;
+
+        if (studentToken) {
+            try {
+                const decoded = jwt.verify(
+                    studentToken,
+                    process.env.JWT_SECRET
+                );
+
+                if (decoded.role === "student") {
+                    student = await Student.findById(decoded.studentId);
+                }
+
+            } catch (error) {
+                // Invalid student token
+            }
+        }
     }
 
     return { student, isAdmin };
 
-}
-
+};
 
 
 // 1. GET - Get All Resources (Public)
@@ -127,14 +171,45 @@ router.get("/", (req, res) => {
             res.json(resources);
         })
         .catch((error) => {
-            res.status(500).json({ message: error.message });
+            res.status(500).json({
+                message: error.message
+            });
         });
 
 });
 
 
+// 2. GET - Get Registered Students (Admin Only)
+router.get("/students", async (req, res) => {
 
-// 2. GET - Get Single Resource (Public)
+    try {
+
+        const { isAdmin } = await identifyUser(req, "admin");
+
+        if (!isAdmin) {
+            return res.status(401).json({
+                message: "Admin login required."
+            });
+        }
+
+        const students = await Student.find()
+            .select("_id name email")
+            .sort({ name: 1 });
+
+        res.json(students);
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: error.message
+        });
+
+    }
+
+});
+
+
+// 3. GET - Get Single Resource (Public)
 router.get("/:id", (req, res) => {
 
     Resource.findById(req.params.id)
@@ -151,19 +226,35 @@ router.get("/:id", (req, res) => {
 
         })
         .catch((error) => {
-            res.status(500).json({ message: error.message });
+            res.status(500).json({
+                message: error.message
+            });
         });
 
 });
 
 
-
-// 3. POST - Add New Resource (Logged-in Students and Admin)
+// 4. POST - Add New Resource (Student or Admin)
 router.post("/", upload.single("image"), async (req, res) => {
 
     try {
 
-        const { student, isAdmin } = await identifyUser(req);
+        const preferredRole = req.headers["x-auth-role"];
+
+        // Only accept explicitly supported roles
+        if (
+            preferredRole !== "student" &&
+            preferredRole !== "admin"
+        ) {
+            return res.status(400).json({
+                message: "Authentication role is required."
+            });
+        }
+
+        const { student, isAdmin } = await identifyUser(
+            req,
+            preferredRole
+        );
 
         // Check Authentication
         if (!student && !isAdmin) {
@@ -172,8 +263,45 @@ router.post("/", upload.single("image"), async (req, res) => {
             });
         }
 
+
+        // Assign Resource Ownership
+        let ownerName;
+        let ownerId;
+
+        if (student) {
+
+            // Student owns their own resource
+            ownerName = student.name;
+            ownerId = student._id;
+
+        } else {
+
+            // Admin must select a registered student
+            if (!req.body.ownerId) {
+                return res.status(400).json({
+                    message: "Please select an owner student."
+                });
+            }
+
+            const selectedStudent = await Student.findById(
+                req.body.ownerId
+            );
+
+            if (!selectedStudent) {
+                return res.status(404).json({
+                    message: "Selected owner student not found."
+                });
+            }
+
+            ownerName = selectedStudent.name;
+            ownerId = selectedStudent._id;
+
+        }
+
+
         let imageUrl = "";
         let imagePublicId = "";
+
 
         // Upload Image
         if (req.file) {
@@ -185,6 +313,7 @@ router.post("/", upload.single("image"), async (req, res) => {
 
         }
 
+
         // Create Resource
         const newResource = new Resource({
 
@@ -194,9 +323,9 @@ router.post("/", upload.single("image"), async (req, res) => {
             condition: req.body.condition,
             sharingType: req.body.sharingType,
 
-            // Student or Admin Ownership
-            ownerName: student ? student.name : req.body.ownerName,
-            ownerId: student ? student._id : null,
+            // Save actual student ownership
+            ownerName: ownerName,
+            ownerId: ownerId,
 
             contact: req.body.contact,
 
@@ -204,6 +333,7 @@ router.post("/", upload.single("image"), async (req, res) => {
             imagePublicId: imagePublicId
 
         });
+
 
         const resource = await newResource.save();
 
@@ -223,8 +353,7 @@ router.post("/", upload.single("image"), async (req, res) => {
 });
 
 
-
-// 4. PUT - Update Resource (Owner Student or Admin)
+// 5. PUT - Update Resource (Owner Student or Admin)
 router.put("/:id", upload.single("image"), async (req, res) => {
 
     try {
@@ -246,6 +375,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
             });
         }
 
+
         // Check Resource Ownership
         if (
             student &&
@@ -255,6 +385,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
                 message: "You can only edit your own resources."
             });
         }
+
 
         // Upload New Image
         if (req.file) {
@@ -271,12 +402,16 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 
                 cloudinary.uploader.destroy(oldImagePublicId)
                     .catch((error) => {
-                        console.log("Old image deletion failed:", error.message);
+                        console.log(
+                            "Old image deletion failed:",
+                            error.message
+                        );
                     });
 
             }
 
         }
+
 
         // Update Resource Information
         resource.title = req.body.title ?? resource.title;
@@ -286,6 +421,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
         resource.sharingType = req.body.sharingType ?? resource.sharingType;
         resource.contact = req.body.contact ?? resource.contact;
 
+
         // Only Admin Can Change These Fields
         if (isAdmin) {
 
@@ -293,6 +429,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
             resource.availability = req.body.availability ?? resource.availability;
 
         }
+
 
         await resource.save();
 
@@ -312,8 +449,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 });
 
 
-
-// 5. DELETE - Delete Resource (Owner Student or Admin)
+// 6. DELETE - Delete Resource (Owner Student or Admin)
 router.delete("/:id", async (req, res) => {
 
     try {
@@ -335,7 +471,8 @@ router.delete("/:id", async (req, res) => {
             });
         }
 
-        // Check Student Ownership (Admin Can Delete Any Resource)
+
+        // Check Student Ownership
         if (
             student &&
             resource.ownerId?.toString() !== student._id.toString()
@@ -345,18 +482,24 @@ router.delete("/:id", async (req, res) => {
             });
         }
 
+
         // Delete Resource
         await Resource.findByIdAndDelete(req.params.id);
+
 
         // Delete Image from Cloudinary
         if (resource.imagePublicId) {
 
             cloudinary.uploader.destroy(resource.imagePublicId)
                 .catch((error) => {
-                    console.log("Image deletion failed:", error.message);
+                    console.log(
+                        "Image deletion failed:",
+                        error.message
+                    );
                 });
 
         }
+
 
         res.json({
             message: "Resource deleted successfully!"

@@ -5,7 +5,9 @@ const resourceSchema = new mongoose.Schema({
 
     title: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        maxlength: 100
     },
 
     categoryId: {
@@ -16,7 +18,9 @@ const resourceSchema = new mongoose.Schema({
 
     description: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        maxlength: 2000
     },
 
     condition: {
@@ -33,10 +37,11 @@ const resourceSchema = new mongoose.Schema({
 
     ownerName: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        maxlength: 100
     },
 
-    // Student who added this resource
     ownerId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Student",
@@ -45,7 +50,9 @@ const resourceSchema = new mongoose.Schema({
 
     contact: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        maxlength: 100
     },
 
     availability: {

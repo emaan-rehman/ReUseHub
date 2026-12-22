@@ -9,7 +9,6 @@ const requestSchema = new mongoose.Schema({
         required: true
     },
 
-    // Student who submitted the request
     requesterId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Student",
@@ -18,7 +17,8 @@ const requestSchema = new mongoose.Schema({
 
     requesterName: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
 
     requestType: {
@@ -29,6 +29,8 @@ const requestSchema = new mongoose.Schema({
 
     message: {
         type: String,
+        trim: true,
+        maxlength: [500, "Message cannot exceed 500 characters."],
         default: ""
     },
 

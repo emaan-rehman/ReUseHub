@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -42,7 +43,22 @@ export default function AdminLogin() {
                 throw new Error(data.message);
             }
 
-            router.push("/admin");
+            // Verify admin session
+            const authResponse = await fetch(
+                "http://localhost:3001/api/auth/me",
+                {
+                    method: "GET",
+                    credentials: "include"
+                }
+            );
+
+            const authData = await authResponse.json();
+
+            if (!authResponse.ok || !authData.authenticated) {
+                throw new Error("Admin session could not be established.");
+            }
+
+            router.replace("/admin");
 
         } catch (error) {
 
@@ -111,4 +127,5 @@ export default function AdminLogin() {
         </div>
 
     );
+
 }
