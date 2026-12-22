@@ -144,12 +144,11 @@ function EditResource() {
 
         setSaving(true);
 
-        fetch(`http://localhost:3001/api/resources/${id}`, {
-
-            method: "PUT",
-            body: formData
-
-        })
+       fetch(`http://localhost:3001/api/resources/${id}`, {
+    method: "PUT",
+    credentials: "include",
+    body: formData
+})
             .then((response) => {
 
                 return response.json().then((data) => {

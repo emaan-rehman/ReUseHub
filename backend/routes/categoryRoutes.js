@@ -78,39 +78,31 @@ router.put("/:id", verifyAdmin, (req, res) => {
 });
 
 // 4. DELETE - Delete Category (Admin Only)
-router.delete("/:id", verifyAdmin, (req, res) => {
+router.delete("/:id", verifyAdmin, async (req, res) => {
+    try {
+        const resource = await Resource.findOne({ categoryId: req.params.id });
 
-    Resource.findOne({ categoryId: req.params.id })
-        .then((resource) => {
-
-            if (resource) {
-                return res.status(400).json({
-                    message: "Cannot delete category because resources are using it"
-                });
-            }
-
-            return Category.findByIdAndDelete(req.params.id);
-
-        })
-        .then((category) => {
-
-            if (!category) {
-                return res.status(404).json({
-                    message: "Category not found"
-                });
-            }
-
-            res.json({
-                message: "Category deleted successfully!"
+        if (resource) {
+            return res.status(400).json({
+                message: "Cannot delete category because resources are using it"
             });
+        }
 
-        })
-        .catch((error) => {
-            res.status(500).json({
-                message: error.message
+        const category = await Category.findByIdAndDelete(req.params.id);
+
+        if (!category) {
+            return res.status(404).json({
+                message: "Category not found"
             });
+        }
+
+        res.json({
+            message: "Category deleted successfully!"
         });
-
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
 });
-
 module.exports = router;
