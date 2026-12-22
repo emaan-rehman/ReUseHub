@@ -9,6 +9,13 @@ const requestSchema = new mongoose.Schema({
         required: true
     },
 
+    // Student who submitted the request
+    requesterId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Student",
+        default: null
+    },
+
     requesterName: {
         type: String,
         required: true
