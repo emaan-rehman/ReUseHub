@@ -3,35 +3,92 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function RequestsPage() {
 
-    const [requests, setRequests] = useState([]);
-    const [studentName, setStudentName] = useState("");
+    const router = useRouter();
+
+    const [student, setStudent] = useState(null);
+    const [incomingRequests, setIncomingRequests] = useState([]);
+    const [sentRequests, setSentRequests] = useState([]);
+
     const [activeTab, setActiveTab] = useState("incoming");
     const [loading, setLoading] = useState(true);
+    const [authenticated, setAuthenticated] = useState(false);
+
     const [error, setError] = useState("");
     const [actionMessage, setActionMessage] = useState("");
     const [updatingId, setUpdatingId] = useState("");
 
-    // Get All Requests
+    // Load Incoming and Sent Requests
+    function loadRequests() {
+
+        return Promise.all([
+
+            fetch("http://localhost:3001/api/requests/incoming", {
+                credentials: "include"
+            }),
+
+            fetch("http://localhost:3001/api/requests/sent", {
+                credentials: "include"
+            })
+
+        ])
+            .then((responses) => {
+
+                if (!responses[0].ok || !responses[1].ok) {
+                    throw new Error("Unable to load your requests.");
+                }
+
+                return Promise.all([
+                    responses[0].json(),
+                    responses[1].json()
+                ]);
+            })
+            .then((data) => {
+
+                setIncomingRequests(data[0]);
+                setSentRequests(data[1]);
+
+            });
+    }
+
+    // Check Student Login
     useEffect(() => {
 
-        fetch("http://localhost:3001/api/requests")
+        fetch("http://localhost:3001/api/student-auth/me", {
+            credentials: "include"
+        })
             .then((response) => {
+
                 if (!response.ok) {
-                    throw new Error("Unable to load requests.");
+                    router.replace("/login");
+                    return null;
                 }
 
                 return response.json();
             })
             .then((data) => {
-                setRequests(data);
+
+                if (!data || !data.authenticated) {
+                    router.replace("/login");
+                    return;
+                }
+
+                setStudent(data.student);
+                setAuthenticated(true);
+
+                return loadRequests();
+            })
+            .then(() => {
                 setLoading(false);
             })
             .catch((error) => {
+
                 setError(error.message);
                 setLoading(false);
+
             });
 
     }, []);
@@ -43,23 +100,31 @@ export default function RequestsPage() {
         setActionMessage("");
 
         fetch(`http://localhost:3001/api/requests/${requestId}/status`, {
+
             method: "PUT",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
+            credentials: "include",
+
             body: JSON.stringify({
                 status: newStatus
             })
+
         })
             .then((response) => {
+
                 return response.json().then((data) => ({
                     status: response.status,
                     data: data
                 }));
+
             })
             .then((result) => {
 
-                if (result.status !== 200) {
+                if (!result.status.toString().startsWith("2")) {
                     throw new Error(
                         result.data.message || "Unable to update request."
                     );
@@ -69,12 +134,8 @@ export default function RequestsPage() {
                     result.data.message || "Request updated successfully!"
                 );
 
-                // Refresh requests to show updated statuses
-                return fetch("http://localhost:3001/api/requests");
-            })
-            .then((response) => response.json())
-            .then((data) => {
-                setRequests(data);
+                return loadRequests();
+
             })
             .catch((error) => {
                 setActionMessage(error.message);
@@ -84,31 +145,20 @@ export default function RequestsPage() {
             });
     }
 
-    // Match Student Name
-    const enteredName = studentName.trim().toLowerCase();
-
-    const incomingRequests = requests.filter((request) => {
-        return (
-            enteredName &&
-            request.resourceId &&
-            typeof request.resourceId === "object" &&
-            request.resourceId.ownerName?.toLowerCase() === enteredName
-        );
-    });
-
-    const sentRequests = requests.filter((request) => {
-        return (
-            enteredName &&
-            request.requesterName?.toLowerCase() === enteredName
-        );
-    });
-
+    // Display Requests According to Active Tab
     const displayedRequests =
-        activeTab === "incoming" ? incomingRequests : sentRequests;
+        activeTab === "incoming"
+            ? incomingRequests
+            : sentRequests;
 
     // Status Styling
     function getStatusClass(status) {
         return status.toLowerCase();
+    }
+
+    // Wait for Authentication
+    if (!authenticated && !loading) {
+        return null;
     }
 
     return (
@@ -134,7 +184,7 @@ export default function RequestsPage() {
                 </div>
 
 
-                {/* Student Name Search */}
+                {/* Logged-in Student Information */}
                 <div className="requests-search-card">
 
                     <div className="requests-search-icon">
@@ -143,22 +193,13 @@ export default function RequestsPage() {
 
                     <div className="requests-search-content">
 
-                        <label htmlFor="studentName">
-                            Enter Your Name
+                        <label>
+                            Logged in as
                         </label>
 
                         <p>
-                            Use the same name you entered when creating
-                            a resource or sending a request.
+                            {student?.name} ({student?.email})
                         </p>
-
-                        <input
-                            id="studentName"
-                            type="text"
-                            placeholder="e.g. Ali"
-                            value={studentName}
-                            onChange={(e) => setStudentName(e.target.value)}
-                        />
 
                     </div>
 
@@ -193,7 +234,9 @@ export default function RequestsPage() {
                 <section className="requests-results">
 
                     <div className="requests-results-heading">
+
                         <div>
+
                             <span className="requests-eyebrow">
                                 REQUEST OVERVIEW
                             </span>
@@ -203,11 +246,13 @@ export default function RequestsPage() {
                                     ? "Requests Received"
                                     : "Requests Sent"}
                             </h2>
+
                         </div>
 
                         <span className="requests-total">
                             {displayedRequests.length} Requests
                         </span>
+
                     </div>
 
 
@@ -221,35 +266,31 @@ export default function RequestsPage() {
                     ) : error ? (
 
                         <div className="requests-empty">
+
                             <i className="bi bi-exclamation-circle"></i>
+
                             <h3>Something went wrong</h3>
+
                             <p>{error}</p>
-                        </div>
 
-                    ) : !studentName.trim() ? (
-
-                        <div className="requests-empty">
-                            <i className="bi bi-person-search"></i>
-                            <h3>Enter Your Name</h3>
-                            <p>
-                                Enter your name above to view your incoming
-                                and sent requests.
-                            </p>
                         </div>
 
                     ) : displayedRequests.length === 0 ? (
 
                         <div className="requests-empty">
+
                             <i className="bi bi-inbox"></i>
+
                             <h3>No Requests Found</h3>
+
                             <p>
-                                There are currently no requests in this section
-                                for the entered name.
+                                There are currently no requests in this section.
                             </p>
 
                             <Link href="/resources" className="btn-primary">
                                 Explore Resources
                             </Link>
+
                         </div>
 
                     ) : (
@@ -258,11 +299,15 @@ export default function RequestsPage() {
 
                             {displayedRequests.map((request) => (
 
-                                <article className="request-item" key={request._id}>
+                                <article
+                                    className="request-item"
+                                    key={request._id}
+                                >
 
                                     <div className="request-item-top">
 
                                         <div>
+
                                             <span className="request-type-label">
                                                 {request.requestType} REQUEST
                                             </span>
@@ -271,6 +316,7 @@ export default function RequestsPage() {
                                                 {request.resourceId?.title ||
                                                     "Resource details unavailable"}
                                             </h3>
+
                                         </div>
 
                                         <span className={`request-status ${getStatusClass(request.status)}`}>
@@ -283,6 +329,7 @@ export default function RequestsPage() {
                                     <div className="request-item-info">
 
                                         <div>
+
                                             <span>
                                                 {activeTab === "incoming"
                                                     ? "Requested By"
@@ -294,28 +341,42 @@ export default function RequestsPage() {
                                                     ? request.requesterName
                                                     : request.resourceId?.ownerName || "Unknown"}
                                             </strong>
+
                                         </div>
 
                                         <div>
+
                                             <span>Request Type</span>
-                                            <strong>{request.requestType}</strong>
+
+                                            <strong>
+                                                {request.requestType}
+                                            </strong>
+
                                         </div>
 
                                         <div>
+
                                             <span>Submitted</span>
+
                                             <strong>
                                                 {new Date(request.createdAt).toLocaleDateString()}
                                             </strong>
+
                                         </div>
 
                                     </div>
 
 
                                     {request.message && (
+
                                         <div className="request-item-message">
+
                                             <span>MESSAGE</span>
+
                                             <p>{request.message}</p>
+
                                         </div>
+
                                     )}
 
 
@@ -334,6 +395,7 @@ export default function RequestsPage() {
                                         </Link>
 
 
+                                        {/* Approve / Reject Incoming Requests */}
                                         {activeTab === "incoming" &&
                                             request.status === "Pending" && (
 
@@ -342,7 +404,9 @@ export default function RequestsPage() {
                                                     <button
                                                         className="reject-btn"
                                                         disabled={updatingId === request._id}
-                                                        onClick={() => updateStatus(request._id, "Rejected")}
+                                                        onClick={() =>
+                                                            updateStatus(request._id, "Rejected")
+                                                        }
                                                     >
                                                         Reject
                                                     </button>
@@ -350,7 +414,9 @@ export default function RequestsPage() {
                                                     <button
                                                         className="approve-btn"
                                                         disabled={updatingId === request._id}
-                                                        onClick={() => updateStatus(request._id, "Approved")}
+                                                        onClick={() =>
+                                                            updateStatus(request._id, "Approved")
+                                                        }
                                                     >
                                                         {updatingId === request._id
                                                             ? "Updating..."
@@ -358,21 +424,26 @@ export default function RequestsPage() {
                                                     </button>
 
                                                 </div>
+
                                             )}
 
 
+                                        {/* Complete Approved Requests */}
                                         {activeTab === "incoming" &&
                                             request.status === "Approved" && (
 
                                                 <button
                                                     className="complete-btn"
                                                     disabled={updatingId === request._id}
-                                                    onClick={() => updateStatus(request._id, "Completed")}
+                                                    onClick={() =>
+                                                        updateStatus(request._id, "Completed")
+                                                    }
                                                 >
                                                     {updatingId === request._id
                                                         ? "Updating..."
                                                         : "Mark Completed"}
                                                 </button>
+
                                             )}
 
                                     </div>
@@ -385,10 +456,13 @@ export default function RequestsPage() {
 
                     )}
 
+
                     {actionMessage && (
+
                         <p className="request-action-feedback">
                             {actionMessage}
                         </p>
+
                     )}
 
                 </section>

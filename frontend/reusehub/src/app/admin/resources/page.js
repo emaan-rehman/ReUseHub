@@ -10,31 +10,60 @@ function AdminResources() {
     const router = useRouter();
 
     const [resources, setResources] = useState([]);
+    const [categories, setCategories] = useState([]);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     const [search, setSearch] = useState("");
     const [availability, setAvailability] = useState("All");
 
-    // Get all resources
+    const [showForm, setShowForm] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    const [formError, setFormError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    const [title, setTitle] = useState("");
+    const [categoryId, setCategoryId] = useState("");
+    const [description, setDescription] = useState("");
+    const [condition, setCondition] = useState("Good");
+    const [sharingType, setSharingType] = useState("Free");
+    const [ownerName, setOwnerName] = useState("");
+    const [contact, setContact] = useState("");
+    const [image, setImage] = useState(null);
+
+
+    // Get All Resources
     function fetchResources() {
 
-        fetch("http://localhost:3001/api/resources")
+        fetch("http://localhost:3001/api/resources", {
+            credentials: "include"
+        })
             .then((response) => {
+
                 if (!response.ok) {
                     throw new Error("Failed to load resources.");
                 }
+
                 return response.json();
+
             })
             .then((data) => {
+
                 setResources(data);
                 setLoading(false);
+
             })
             .catch((error) => {
+
                 setError(error.message);
                 setLoading(false);
+
             });
+
     }
+
 
     // Check Admin Authentication
     useEffect(() => {
@@ -59,6 +88,24 @@ function AdminResources() {
                     throw new Error("Authentication required.");
                 }
 
+                // Fetch Categories
+                return fetch("http://localhost:3001/api/categories")
+                    .then((response) => {
+
+                        if (!response.ok) {
+                            throw new Error("Failed to load categories.");
+                        }
+
+                        return response.json();
+
+                    });
+
+            })
+            .then((data) => {
+
+                if (!data) return;
+
+                setCategories(data);
                 fetchResources();
 
             })
@@ -74,16 +121,107 @@ function AdminResources() {
     }, [router]);
 
 
-    // Delete a resource
+    // Reset Form
+    function resetForm() {
+
+        setTitle("");
+        setCategoryId("");
+        setDescription("");
+        setCondition("Good");
+        setSharingType("Free");
+        setOwnerName("");
+        setContact("");
+        setImage(null);
+        setFormError("");
+
+    }
+
+
+    // Add New Resource
+    function addResource(e) {
+
+        e.preventDefault();
+
+        setFormError("");
+        setSuccess("");
+
+        if (!ownerName.trim()) {
+            setFormError("Please enter the resource owner's name.");
+            return;
+        }
+
+        if (!categoryId) {
+            setFormError("Please select a category.");
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append("title", title);
+        formData.append("categoryId", categoryId);
+        formData.append("description", description);
+        formData.append("condition", condition);
+        formData.append("sharingType", sharingType);
+        formData.append("ownerName", ownerName);
+        formData.append("contact", contact);
+
+        if (image) {
+            formData.append("image", image);
+        }
+
+        setSubmitting(true);
+
+        fetch("http://localhost:3001/api/resources", {
+            method: "POST",
+            credentials: "include",
+            body: formData
+        })
+            .then((response) => {
+
+                return response.json().then((data) => {
+
+                    if (!response.ok) {
+                        throw new Error(data.message || "Unable to add resource.");
+                    }
+
+                    return data;
+
+                });
+
+            })
+            .then((data) => {
+
+                setSuccess("Resource added successfully!");
+
+                resetForm();
+
+                setShowForm(false);
+
+                fetchResources();
+
+            })
+            .catch((error) => {
+
+                setFormError(error.message);
+
+            })
+            .finally(() => {
+
+                setSubmitting(false);
+
+            });
+
+    }
+
+
+    // Delete Resource
     function deleteResource(id) {
 
         const confirmDelete = window.confirm(
             "Are you sure you want to delete this resource?"
         );
 
-        if (!confirmDelete) {
-            return;
-        }
+        if (!confirmDelete) return;
 
         fetch(`http://localhost:3001/api/resources/${id}`, {
             method: "DELETE",
@@ -91,16 +229,15 @@ function AdminResources() {
         })
             .then((response) => {
 
-                if (response.status === 401 || response.status === 403) {
-                    router.replace("/admin/login");
-                    throw new Error("Admin authentication required.");
-                }
+                return response.json().then((data) => {
 
-                if (!response.ok) {
-                    throw new Error("Unable to delete this resource.");
-                }
+                    if (!response.ok) {
+                        throw new Error(data.message || "Unable to delete resource.");
+                    }
 
-                return response.json();
+                    return data;
+
+                });
 
             })
             .then(() => {
@@ -116,21 +253,19 @@ function AdminResources() {
             })
             .catch((error) => {
 
-                if (error.message !== "Admin authentication required.") {
-                    alert(error.message);
-                }
+                alert(error.message);
 
             });
 
     }
 
 
-    // Search and filter resources
+    // Search and Filter
     const filteredResources = resources.filter((resource) => {
 
         const searchMatch =
-            resource.title.toLowerCase().includes(search.toLowerCase()) ||
-            resource.ownerName.toLowerCase().includes(search.toLowerCase()) ||
+            (resource.title || "").toLowerCase().includes(search.toLowerCase()) ||
+            (resource.ownerName || "").toLowerCase().includes(search.toLowerCase()) ||
             (resource.categoryId?.categoryName || "")
                 .toLowerCase()
                 .includes(search.toLowerCase());
@@ -140,6 +275,7 @@ function AdminResources() {
             resource.availability === availability;
 
         return searchMatch && availabilityMatch;
+
     });
 
 
@@ -160,17 +296,237 @@ function AdminResources() {
                         <h1>Resource Management</h1>
 
                         <p>
-                            Review and manage all resources shared by
-                            students across the campus.
+                            Review and manage all resources shared across the campus.
                         </p>
                     </div>
 
-                    <Link href="/admin" className="admin-back-link">
-                        <i className="bi bi-arrow-left"></i>
-                        Back to Dashboard
-                    </Link>
+                    <div style={{
+                        display: "flex",
+                        gap: "12px",
+                        flexWrap: "wrap"
+                    }}>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowForm(!showForm);
+                                setFormError("");
+                                setSuccess("");
+                            }}
+                            style={{
+                                padding: "11px 18px",
+                                background: "#236B50",
+                                color: "white",
+                                border: "none",
+                                borderRadius: "8px",
+                                cursor: "pointer",
+                                fontWeight: "600"
+                            }}
+                        >
+                            <i className="bi bi-plus-circle"></i>
+                            {" "}
+                            {showForm ? "Close Form" : "Add Resource"}
+                        </button>
+
+                        <Link href="/admin" className="admin-back-link">
+                            <i className="bi bi-arrow-left"></i>
+                            Back to Dashboard
+                        </Link>
+
+                    </div>
 
                 </div>
+
+
+                {/* Success Message */}
+                {success && (
+                    <div style={{
+                        padding: "12px",
+                        marginBottom: "20px",
+                        background: "#e8f5e9",
+                        color: "#236B50",
+                        borderRadius: "8px"
+                    }}>
+                        {success}
+                    </div>
+                )}
+
+
+                {/* Add Resource Form */}
+                {showForm && (
+
+                    <section className="admin-resource-panel"
+                        style={{ marginBottom: "30px" }}>
+
+                        <div className="admin-resource-panel-heading">
+                            <div>
+                                <h2>Add New Resource</h2>
+                                <p>
+                                    Admin can list a resource on behalf of any owner.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form onSubmit={addResource}
+                            style={{
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+                                gap: "18px",
+                                padding: "20px 0"
+                            }}>
+
+                            <div>
+                                <label>Resource Title *</label>
+                                <input
+                                    type="text"
+                                    value={title}
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    placeholder="Enter resource title"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label>Category *</label>
+                                <select
+                                    value={categoryId}
+                                    onChange={(e) => setCategoryId(e.target.value)}
+                                    required
+                                >
+                                    <option value="">Select Category</option>
+
+                                    {categories.map((category) => (
+                                        <option
+                                            key={category._id}
+                                            value={category._id}
+                                        >
+                                            {category.categoryName}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label>Owner Name *</label>
+                                <input
+                                    type="text"
+                                    value={ownerName}
+                                    onChange={(e) => setOwnerName(e.target.value)}
+                                    placeholder="Enter owner's name"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label>Contact Information *</label>
+                                <input
+                                    type="text"
+                                    value={contact}
+                                    onChange={(e) => setContact(e.target.value)}
+                                    placeholder="Enter contact information"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label>Condition *</label>
+                                <select
+                                    value={condition}
+                                    onChange={(e) => setCondition(e.target.value)}
+                                >
+                                    <option value="New">New</option>
+                                    <option value="Good">Good</option>
+                                    <option value="Fair">Fair</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label>Sharing Type *</label>
+                                <select
+                                    value={sharingType}
+                                    onChange={(e) => setSharingType(e.target.value)}
+                                >
+                                    <option value="Free">Free</option>
+                                    <option value="Borrow">Borrow</option>
+                                    <option value="Exchange">Exchange</option>
+                                </select>
+                            </div>
+
+                            <div style={{ gridColumn: "1 / -1" }}>
+                                <label>Description *</label>
+                                <textarea
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    placeholder="Describe the resource..."
+                                    rows="4"
+                                    required
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: "1 / -1" }}>
+                                <label>Resource Image (JPG, PNG, WEBP)</label>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={(e) => setImage(e.target.files[0] || null)}
+                                />
+                                <small>Maximum image size: 5 MB</small>
+                            </div>
+
+                            {formError && (
+                                <p style={{
+                                    color: "#c62828",
+                                    gridColumn: "1 / -1"
+                                }}>
+                                    {formError}
+                                </p>
+                            )}
+
+                            <div style={{
+                                gridColumn: "1 / -1",
+                                display: "flex",
+                                gap: "12px"
+                            }}>
+
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    style={{
+                                        padding: "12px 22px",
+                                        background: "#236B50",
+                                        color: "white",
+                                        border: "none",
+                                        borderRadius: "8px",
+                                        cursor: "pointer"
+                                    }}
+                                >
+                                    {submitting ? "Adding..." : "Add Resource"}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowForm(false);
+                                        resetForm();
+                                    }}
+                                    style={{
+                                        padding: "12px 22px",
+                                        border: "1px solid #ccc",
+                                        borderRadius: "8px",
+                                        background: "white",
+                                        cursor: "pointer"
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </section>
+
+                )}
 
 
                 {/* Statistics */}
@@ -186,8 +542,7 @@ function AdminResources() {
                         <span>Available</span>
                         <h2>
                             {resources.filter(
-                                (resource) =>
-                                    resource.availability === "Available"
+                                (resource) => resource.availability === "Available"
                             ).length}
                         </h2>
                         <i className="bi bi-check-circle"></i>
@@ -197,8 +552,7 @@ function AdminResources() {
                         <span>Reserved</span>
                         <h2>
                             {resources.filter(
-                                (resource) =>
-                                    resource.availability === "Reserved"
+                                (resource) => resource.availability === "Reserved"
                             ).length}
                         </h2>
                         <i className="bi bi-clock-history"></i>
@@ -208,8 +562,7 @@ function AdminResources() {
                         <span>Unavailable</span>
                         <h2>
                             {resources.filter(
-                                (resource) =>
-                                    resource.availability === "Unavailable"
+                                (resource) => resource.availability === "Unavailable"
                             ).length}
                         </h2>
                         <i className="bi bi-slash-circle"></i>
@@ -218,16 +571,14 @@ function AdminResources() {
                 </div>
 
 
-                {/* Resource Management Section */}
+                {/* Resource Management */}
                 <section className="admin-resource-panel">
 
                     <div className="admin-resource-panel-heading">
 
                         <div>
                             <h2>All Resource Listings</h2>
-                            <p>
-                                Search, review, and manage student listings.
-                            </p>
+                            <p>Search, review, and manage all listings.</p>
                         </div>
 
                         <span className="admin-resource-count">
@@ -277,9 +628,7 @@ function AdminResources() {
                         <div className="admin-resource-message error">
                             <i className="bi bi-exclamation-circle"></i>
                             <p>{error}</p>
-                            <button onClick={fetchResources}>
-                                Try Again
-                            </button>
+                            <button onClick={fetchResources}>Try Again</button>
                         </div>
 
                     ) : filteredResources.length === 0 ? (
@@ -287,9 +636,7 @@ function AdminResources() {
                         <div className="admin-resource-message">
                             <i className="bi bi-inbox"></i>
                             <h3>No resources found</h3>
-                            <p>
-                                Try changing your search or availability filter.
-                            </p>
+                            <p>Try changing your search or availability filter.</p>
                         </div>
 
                     ) : (
@@ -317,6 +664,7 @@ function AdminResources() {
 
                                             <td>
                                                 <div className="admin-resource-title">
+
                                                     <span className="admin-resource-icon">
                                                         <i className="bi bi-box"></i>
                                                     </span>
@@ -327,6 +675,7 @@ function AdminResources() {
                                                             {resource.condition} Condition
                                                         </small>
                                                     </div>
+
                                                 </div>
                                             </td>
 
@@ -389,6 +738,7 @@ function AdminResources() {
         </main>
 
     );
+
 }
 
 export default AdminResources;

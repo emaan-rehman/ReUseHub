@@ -12,29 +12,56 @@ const verifyAdmin = require("../middleware/authMiddleware");
 const verifyStudent = require("../middleware/studentAuthMiddleware");
 
 
-// Identify Logged-in Student or Admin
-function identifyUser(req, res, next) {
-
-    const studentToken = req.cookies.studentToken;
-    const adminToken = req.cookies.token;
+// Identify Logged-in Student or Admin (Admin First)
+async function identifyUser(req, res, next) {
 
     try {
 
-        if (studentToken) {
+        const adminToken = req.cookies.token;
 
-            const decoded = jwt.verify(
-                studentToken,
-                process.env.JWT_SECRET
-            );
+        // Check Admin Login First
+        if (adminToken) {
 
-            if (decoded.role !== "student") {
-                return res.status(403).json({
-                    message: "Student access required."
-                });
+            try {
+
+                const decoded = jwt.verify(
+                    adminToken,
+                    process.env.JWT_SECRET
+                );
+
+                if (decoded.role === "admin") {
+
+                    req.user = {
+                        role: "admin"
+                    };
+
+                    return next();
+
+                }
+
+            } catch (error) {
+                // Continue checking student login
             }
 
-            return Student.findById(decoded.studentId)
-                .then((student) => {
+        }
+
+        // Check Student Login
+        const studentToken = req.cookies.studentToken;
+
+        if (studentToken) {
+
+            try {
+
+                const decoded = jwt.verify(
+                    studentToken,
+                    process.env.JWT_SECRET
+                );
+
+                if (decoded.role === "student") {
+
+                    const student = await Student.findById(
+                        decoded.studentId
+                    );
 
                     if (!student) {
                         return res.status(401).json({
@@ -47,30 +74,16 @@ function identifyUser(req, res, next) {
                         studentId: student._id
                     };
 
-                    next();
+                    return next();
 
-                })
-                .catch(() => {
-                    res.status(500).json({
-                        message: "Authentication failed."
-                    });
+                }
+
+            } catch (error) {
+
+                return res.status(401).json({
+                    message: "Invalid or expired login session."
                 });
 
-        }
-
-        if (adminToken) {
-
-            const decoded = jwt.verify(
-                adminToken,
-                process.env.JWT_SECRET
-            );
-
-            if (decoded.role === "admin") {
-                req.user = {
-                    role: "admin"
-                };
-
-                return next();
             }
 
         }
@@ -81,13 +94,14 @@ function identifyUser(req, res, next) {
 
     } catch (error) {
 
-        return res.status(401).json({
-            message: "Invalid or expired login session."
+        return res.status(500).json({
+            message: "Authentication failed."
         });
 
     }
 
 }
+
 
 
 // 1. GET - Get All Requests (Admin Only)
@@ -108,6 +122,7 @@ router.get("/", verifyAdmin, (req, res) => {
 });
 
 
+
 // 2. GET - Get Student's Sent Requests
 router.get("/sent", verifyStudent, (req, res) => {
 
@@ -125,6 +140,7 @@ router.get("/sent", verifyStudent, (req, res) => {
         });
 
 });
+
 
 
 // 3. GET - Get Incoming Requests for Student's Resources
@@ -156,6 +172,7 @@ router.get("/incoming", verifyStudent, (req, res) => {
         });
 
 });
+
 
 
 // 4. GET - Get Single Request (Owner, Requester or Admin)
@@ -203,6 +220,7 @@ router.get("/:id", identifyUser, (req, res) => {
         });
 
 });
+
 
 
 // 5. POST - Submit New Request (Logged-in Students)
@@ -280,6 +298,7 @@ router.post("/", verifyStudent, (req, res) => {
         });
 
 });
+
 
 
 // 6. PUT - Approve, Reject or Complete Request
@@ -452,6 +471,7 @@ router.put("/:id/status", identifyUser, (req, res) => {
         });
 
 });
+
 
 
 // 7. DELETE - Delete Request

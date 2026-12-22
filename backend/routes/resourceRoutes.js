@@ -5,9 +5,9 @@ const router = express.Router();
 const Resource = require("../models/Resource");
 const cloudinary = require("../config/cloudinary");
 const multer = require("multer");
-const verifyAdmin = require("../middleware/authMiddleware");
 const Student = require("../models/Student");
 const jwt = require("jsonwebtoken");
+
 // Image upload configuration
 const storage = multer.memoryStorage();
 
@@ -31,6 +31,7 @@ const upload = multer({
         }
     }
 });
+
 
 // Upload image to Cloudinary
 const uploadToCloudinary = (fileBuffer) => {
@@ -59,6 +60,64 @@ const uploadToCloudinary = (fileBuffer) => {
 };
 
 
+// Authentication Helper (Admin First)
+const identifyUser = async (req) => {
+
+    let student = null;
+    let isAdmin = false;
+
+    // Check Admin Login First
+    const adminToken = req.cookies.token;
+
+    if (adminToken) {
+
+        try {
+            const decoded = jwt.verify(
+                adminToken,
+                process.env.JWT_SECRET
+            );
+
+            if (decoded.role === "admin") {
+                isAdmin = true;
+            }
+
+        } catch (error) {
+            // Continue checking student login
+        }
+
+    }
+
+    // Check Student Login if Admin is not authenticated
+    if (!isAdmin) {
+
+        const studentToken = req.cookies.studentToken;
+
+        if (studentToken) {
+
+            try {
+                const decoded = jwt.verify(
+                    studentToken,
+                    process.env.JWT_SECRET
+                );
+
+                if (decoded.role === "student") {
+                    student = await Student.findById(decoded.studentId);
+                }
+
+            } catch (error) {
+                // Invalid student token
+            }
+
+        }
+
+    }
+
+    return { student, isAdmin };
+
+}
+
+
+
 // 1. GET - Get All Resources (Public)
 router.get("/", (req, res) => {
 
@@ -72,6 +131,7 @@ router.get("/", (req, res) => {
         });
 
 });
+
 
 
 // 2. GET - Get Single Resource (Public)
@@ -98,50 +158,14 @@ router.get("/:id", (req, res) => {
 
 
 
- // 3. POST - Add New Resource (Logged-in Students and Admin)
+// 3. POST - Add New Resource (Logged-in Students and Admin)
 router.post("/", upload.single("image"), async (req, res) => {
 
     try {
 
-        let student = null;
-        let isAdmin = false;
+        const { student, isAdmin } = await identifyUser(req);
 
-        // Check Student Login
-        const studentToken = req.cookies.studentToken;
-
-        if (studentToken) {
-
-            const decoded = jwt.verify(
-                studentToken,
-                process.env.JWT_SECRET
-            );
-
-            if (decoded.role === "student") {
-                student = await Student.findById(decoded.studentId);
-            }
-
-        }
-
-        // Check Admin Login if no student is logged in
-        if (!student) {
-
-            const adminToken = req.cookies.token;
-
-            if (adminToken) {
-
-                const decoded = jwt.verify(
-                    adminToken,
-                    process.env.JWT_SECRET
-                );
-
-                if (decoded.role === "admin") {
-                    isAdmin = true;
-                }
-
-            }
-
-        }
-
+        // Check Authentication
         if (!student && !isAdmin) {
             return res.status(401).json({
                 message: "Please login before adding a resource."
@@ -151,6 +175,7 @@ router.post("/", upload.single("image"), async (req, res) => {
         let imageUrl = "";
         let imagePublicId = "";
 
+        // Upload Image
         if (req.file) {
 
             const result = await uploadToCloudinary(req.file.buffer);
@@ -160,6 +185,7 @@ router.post("/", upload.single("image"), async (req, res) => {
 
         }
 
+        // Create Resource
         const newResource = new Resource({
 
             title: req.body.title,
@@ -168,6 +194,7 @@ router.post("/", upload.single("image"), async (req, res) => {
             condition: req.body.condition,
             sharingType: req.body.sharingType,
 
+            // Student or Admin Ownership
             ownerName: student ? student.name : req.body.ownerName,
             ownerId: student ? student._id : null,
 
@@ -196,50 +223,15 @@ router.post("/", upload.single("image"), async (req, res) => {
 });
 
 
- // 4. PUT - Update Resource (Owner Student or Admin)
+
+// 4. PUT - Update Resource (Owner Student or Admin)
 router.put("/:id", upload.single("image"), async (req, res) => {
 
     try {
 
-        let student = null;
-        let isAdmin = false;
+        const { student, isAdmin } = await identifyUser(req);
 
-        // Check Student Login
-        const studentToken = req.cookies.studentToken;
-
-        if (studentToken) {
-
-            const decoded = jwt.verify(
-                studentToken,
-                process.env.JWT_SECRET
-            );
-
-            if (decoded.role === "student") {
-                student = await Student.findById(decoded.studentId);
-            }
-
-        }
-
-        // Check Admin Login
-        if (!student) {
-
-            const adminToken = req.cookies.token;
-
-            if (adminToken) {
-
-                const decoded = jwt.verify(
-                    adminToken,
-                    process.env.JWT_SECRET
-                );
-
-                if (decoded.role === "admin") {
-                    isAdmin = true;
-                }
-
-            }
-
-        }
-
+        // Check Authentication
         if (!student && !isAdmin) {
             return res.status(401).json({
                 message: "Please login first."
@@ -274,6 +266,7 @@ router.put("/:id", upload.single("image"), async (req, res) => {
             resource.imageUrl = result.secure_url;
             resource.imagePublicId = result.public_id;
 
+            // Delete Old Image
             if (oldImagePublicId) {
 
                 cloudinary.uploader.destroy(oldImagePublicId)
@@ -295,8 +288,10 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 
         // Only Admin Can Change These Fields
         if (isAdmin) {
+
             resource.ownerName = req.body.ownerName ?? resource.ownerName;
             resource.availability = req.body.availability ?? resource.availability;
+
         }
 
         await resource.save();
@@ -318,51 +313,14 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 
 
 
-
- // 5. DELETE - Delete Resource (Owner Student or Admin)
+// 5. DELETE - Delete Resource (Owner Student or Admin)
 router.delete("/:id", async (req, res) => {
 
     try {
 
-        let student = null;
-        let isAdmin = false;
+        const { student, isAdmin } = await identifyUser(req);
 
-        // Check Student Login
-        const studentToken = req.cookies.studentToken;
-
-        if (studentToken) {
-
-            const decoded = jwt.verify(
-                studentToken,
-                process.env.JWT_SECRET
-            );
-
-            if (decoded.role === "student") {
-                student = await Student.findById(decoded.studentId);
-            }
-
-        }
-
-        // Check Admin Login
-        if (!student) {
-
-            const adminToken = req.cookies.token;
-
-            if (adminToken) {
-
-                const decoded = jwt.verify(
-                    adminToken,
-                    process.env.JWT_SECRET
-                );
-
-                if (decoded.role === "admin") {
-                    isAdmin = true;
-                }
-
-            }
-
-        }
-
+        // Check Authentication
         if (!student && !isAdmin) {
             return res.status(401).json({
                 message: "Please login first."
@@ -377,7 +335,7 @@ router.delete("/:id", async (req, res) => {
             });
         }
 
-        // Check Resource Ownership
+        // Check Student Ownership (Admin Can Delete Any Resource)
         if (
             student &&
             resource.ownerId?.toString() !== student._id.toString()
@@ -413,7 +371,6 @@ router.delete("/:id", async (req, res) => {
     }
 
 });
-
 
 
 module.exports = router;

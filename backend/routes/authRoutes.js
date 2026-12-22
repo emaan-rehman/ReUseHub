@@ -1,14 +1,22 @@
+
 const express = require("express");
 const router = express.Router();
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
+// Cookie settings
+const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 2 * 60 * 60 * 1000,
+    path: "/"
+};
+
 // Admin Login
 router.post("/login", async (req, res) => {
-
     try {
-
         const { username, password } = req.body;
 
         if (
@@ -37,31 +45,22 @@ router.post("/login", async (req, res) => {
             { expiresIn: "2h" }
         );
 
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 2 * 60 * 60 * 1000,
-            path: "/"
-        });
+        res.cookie("token", token, cookieOptions);
 
-        res.json({
+        return res.json({
+            authenticated: true,
             message: "Login successful!"
         });
 
     } catch (error) {
-
-        res.status(500).json({
+        return res.status(500).json({
             message: "Login failed."
         });
-
     }
-
 });
 
-// Check Login Status
+// Check Admin Login
 router.get("/me", (req, res) => {
-
     const token = req.cookies.token;
 
     if (!token) {
@@ -71,29 +70,31 @@ router.get("/me", (req, res) => {
     }
 
     try {
-
         const decoded = jwt.verify(
             token,
             process.env.JWT_SECRET
         );
 
-        res.json({
-            authenticated: decoded.role === "admin"
+        if (decoded.role !== "admin") {
+            return res.status(403).json({
+                authenticated: false
+            });
+        }
+
+        return res.json({
+            authenticated: true,
+            role: "admin"
         });
 
     } catch (error) {
-
-        res.status(401).json({
+        return res.status(401).json({
             authenticated: false
         });
-
     }
-
 });
 
 // Admin Logout
 router.post("/logout", (req, res) => {
-
     res.clearCookie("token", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -101,10 +102,9 @@ router.post("/logout", (req, res) => {
         path: "/"
     });
 
-    res.json({
+    return res.json({
         message: "Logged out successfully!"
     });
-
 });
 
 module.exports = router;

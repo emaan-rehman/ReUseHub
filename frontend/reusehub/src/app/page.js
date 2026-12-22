@@ -1,7 +1,65 @@
 
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 function Home() {
+
+    const router = useRouter();
+
+    const [checkingLogin, setCheckingLogin] = useState(true);
+
+useEffect(() => {
+
+    // First check Student Login
+    fetch("http://localhost:3001/api/student-auth/me", {
+        method: "GET",
+        credentials: "include"
+    })
+        .then((response) => {
+
+            if (response.ok) {
+                return response.json();
+            }
+
+            // If not a student, check Admin Login
+            return fetch("http://localhost:3001/api/auth/me", {
+                method: "GET",
+                credentials: "include"
+            })
+                .then((adminResponse) => {
+
+                    if (!adminResponse.ok) {
+                        router.replace("/login");
+                        return null;
+                    }
+
+                    return adminResponse.json();
+
+                });
+
+        })
+        .then((data) => {
+
+            if (data && data.authenticated) {
+                setCheckingLogin(false);
+            } else if (data) {
+                router.replace("/login");
+            }
+
+        })
+        .catch((error) => {
+
+            console.log("Login check failed:", error);
+            router.replace("/login");
+
+        });
+
+}, [router]);
+
+
 
     const categories = [
         {
@@ -63,6 +121,16 @@ function Home() {
         }
     ];
 
+    // Prevent showing the Home Page before login verification
+    if (checkingLogin) {
+        return (
+            <div className="container text-center py-5">
+                <h3>Checking your login...</h3>
+                <p>Please wait.</p>
+            </div>
+        );
+    }
+
     return (
 
         <main>
@@ -72,7 +140,6 @@ function Home() {
 
                 <div className="container premium-hero-content">
 
-                    {/* Hero Left Content */}
                     <div className="hero-left">
 
                         <div className="hero-badge">
@@ -121,24 +188,19 @@ function Home() {
                     </div>
 
 
-                    {/* Hero Right Visual */}
+                    {/* HERO RIGHT VISUAL */}
                     <div className="hero-right">
 
                         <div className="hero-visual">
 
                             <div className="visual-top">
-
                                 <span>THE REUSEHUB EXCHANGE</span>
-
                                 <span className="visual-edition">
                                     CAMPUS EDITION / 01
                                 </span>
-
                             </div>
 
-
                             <div className="visual-heading">
-
                                 <span>SHARE MORE. WASTE LESS.</span>
 
                                 <h2>
@@ -148,11 +210,8 @@ function Home() {
                                     <br />
                                     <em>purpose.</em>
                                 </h2>
-
                             </div>
 
-
-                            {/* Book Resource Card */}
                             <div className="resource-preview book-preview">
 
                                 <div className="preview-icon book-icon">
@@ -171,8 +230,6 @@ function Home() {
 
                             </div>
 
-
-                            {/* Laptop Resource Card */}
                             <div className="resource-preview laptop-preview">
 
                                 <div className="preview-icon laptop-icon">
@@ -190,7 +247,6 @@ function Home() {
                                 </span>
 
                             </div>
-
 
                             <div className="visual-bottom">
 
@@ -251,7 +307,6 @@ function Home() {
 
                     </div>
 
-
                     <div className="categories-grid">
 
                         {categories.map((category) => (
@@ -277,7 +332,6 @@ function Home() {
                                 <div className="category-card-bottom">
 
                                     <h3>{category.name}</h3>
-
                                     <p>{category.description}</p>
 
                                     <span className="category-arrow">
@@ -319,7 +373,6 @@ function Home() {
 
                     </div>
 
-
                     <div className="steps-grid">
 
                         {steps.map((step) => (
@@ -339,7 +392,6 @@ function Home() {
                                 </div>
 
                                 <h3>{step.title}</h3>
-
                                 <p>{step.description}</p>
 
                                 <div className="step-line"></div>
@@ -385,7 +437,6 @@ function Home() {
                             </Link>
 
                         </div>
-
 
                         <div className="cta-decoration">
 

@@ -40,12 +40,19 @@ export default function AdminDashboard() {
                 }
 
                 // Fetch Dashboard Data
-                return Promise.all([
-                    fetch("http://localhost:3001/api/resources"),
-                    fetch("http://localhost:3001/api/requests"),
-                    fetch("http://localhost:3001/api/categories")
-                ]);
+              return Promise.all([
+    fetch("http://localhost:3001/api/resources", {
+        credentials: "include"
+    }),
 
+    fetch("http://localhost:3001/api/requests", {
+        credentials: "include"
+    }),
+
+    fetch("http://localhost:3001/api/categories", {
+        credentials: "include"
+    })
+]);
             })
             .then((responses) => {
 

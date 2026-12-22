@@ -20,7 +20,6 @@ function EditResource() {
     const [ownerName, setOwnerName] = useState("");
     const [contact, setContact] = useState("");
 
-    // Image states
     const [imageUrl, setImageUrl] = useState("");
     const [image, setImage] = useState(null);
     const [imagePreview, setImagePreview] = useState("");
@@ -40,27 +39,67 @@ function EditResource() {
         };
     }, [imagePreview]);
 
-    // Get resource and categories
+    // Check login and resource ownership
     useEffect(() => {
 
-        Promise.all([
-            fetch(`http://localhost:3001/api/resources/${id}`)
-                .then((response) => {
-                    if (!response.ok) {
-                        throw new Error("Resource not found.");
-                    }
-                    return response.json();
-                }),
+        fetch("http://localhost:3001/api/student-auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
 
-            fetch("http://localhost:3001/api/categories")
-                .then((response) => {
-                    if (!response.ok) {
-                        throw new Error("Unable to load categories.");
-                    }
-                    return response.json();
-                })
-        ])
-            .then(([resource, categoryData]) => {
+                if (!response.ok) {
+                    router.replace("/login");
+                    return null;
+                }
+
+                return response.json();
+            })
+            .then((studentData) => {
+
+                if (!studentData || !studentData.authenticated) {
+                    router.replace("/login");
+                    return null;
+                }
+
+                return fetch(`http://localhost:3001/api/resources/${id}`)
+                    .then((response) => {
+
+                        if (!response.ok) {
+                            throw new Error("Resource not found.");
+                        }
+
+                        return response.json();
+                    })
+                    .then((resource) => {
+
+                        // Check whether logged-in student owns this resource
+                        if (
+                            !resource.ownerId ||
+                            resource.ownerId.toString() !== studentData.student._id
+                        ) {
+                            router.replace("/resources");
+                            return null;
+                        }
+
+                        return Promise.all([
+                            Promise.resolve(resource),
+
+                            fetch("http://localhost:3001/api/categories")
+                                .then((response) => {
+                                    if (!response.ok) {
+                                        throw new Error("Unable to load categories.");
+                                    }
+
+                                    return response.json();
+                                })
+                        ]);
+                    });
+            })
+            .then((result) => {
+
+                if (!result) return;
+
+                const [resource, categoryData] = result;
 
                 setCategories(categoryData);
 
@@ -72,8 +111,8 @@ function EditResource() {
                 setOwnerName(resource.ownerName);
                 setContact(resource.contact);
 
-                // Load existing image
                 setImageUrl(resource.imageUrl || "");
+
                 setLoading(false);
             })
             .catch((error) => {
@@ -81,7 +120,7 @@ function EditResource() {
                 setLoading(false);
             });
 
-    }, [id]);
+    }, [id, router]);
 
     // Handle new image selection
     function handleImageChange(e) {
@@ -127,7 +166,6 @@ function EditResource() {
             return;
         }
 
-        // FormData supports image upload
         const formData = new FormData();
 
         formData.append("title", title.trim());
@@ -144,11 +182,11 @@ function EditResource() {
 
         setSaving(true);
 
-       fetch(`http://localhost:3001/api/resources/${id}`, {
-    method: "PUT",
-    credentials: "include",
-    body: formData
-})
+        fetch(`http://localhost:3001/api/resources/${id}`, {
+            method: "PUT",
+            credentials: "include",
+            body: formData
+        })
             .then((response) => {
 
                 return response.json().then((data) => {
@@ -185,7 +223,7 @@ function EditResource() {
             <main className="edit-resource-page">
                 <div className="container edit-resource-message">
                     <i className="bi bi-arrow-repeat"></i>
-                    <p>Loading resource details...</p>
+                    <p>Checking login and loading resource details...</p>
                 </div>
             </main>
         );
@@ -217,7 +255,6 @@ function EditResource() {
 
             <div className="container">
 
-                {/* Heading */}
                 <div className="edit-resource-heading">
 
                     <span>RESOURCE MANAGEMENT / EDIT LISTING</span>
@@ -239,7 +276,6 @@ function EditResource() {
 
                 </div>
 
-                {/* Form */}
                 <section className="edit-resource-form-panel">
 
                     <div className="edit-resource-form-title">
@@ -339,7 +375,6 @@ function EditResource() {
 
                         </div>
 
-                        {/* Resource Image */}
                         <div className="edit-resource-field">
 
                             <label htmlFor="editImage">
