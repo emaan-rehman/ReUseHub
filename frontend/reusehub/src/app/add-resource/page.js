@@ -10,6 +10,9 @@ function AddResource() {
 
     const [categories, setCategories] = useState([]);
 
+    const [checkingAuth, setCheckingAuth] = useState(true);
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+
     const [title, setTitle] = useState("");
     const [categoryId, setCategoryId] = useState("");
     const [description, setDescription] = useState("");
@@ -18,7 +21,6 @@ function AddResource() {
     const [ownerName, setOwnerName] = useState("");
     const [contact, setContact] = useState("");
 
-    // Image states
     const [image, setImage] = useState(null);
     const [imagePreview, setImagePreview] = useState("");
 
@@ -36,6 +38,34 @@ function AddResource() {
             }
         };
     }, [imagePreview]);
+
+    // Check student authentication
+    useEffect(() => {
+        fetch("http://localhost:3001/api/student-auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    router.replace("/login");
+                    return null;
+                }
+
+                return response.json();
+            })
+            .then((data) => {
+                if (!data || !data.authenticated) {
+                    router.replace("/login");
+                    return;
+                }
+
+                setOwnerName(data.student.name);
+                setIsAuthenticated(true);
+                setCheckingAuth(false);
+            })
+            .catch(() => {
+                router.replace("/login");
+            });
+    }, [router]);
 
     // Handle image selection
     function handleImageChange(e) {
@@ -69,6 +99,8 @@ function AddResource() {
 
     // Get categories from backend
     useEffect(() => {
+        if (!isAuthenticated) return;
+
         fetch("http://localhost:3001/api/categories")
             .then((response) => {
                 if (!response.ok) {
@@ -85,7 +117,7 @@ function AddResource() {
                 setError(error.message);
                 setLoadingCategories(false);
             });
-    }, []);
+    }, [isAuthenticated]);
 
     // Submit resource form
     function handleSubmit(e) {
@@ -99,7 +131,6 @@ function AddResource() {
             return;
         }
 
-        // Create FormData for image upload
         const formData = new FormData();
 
         formData.append("title", title.trim());
@@ -118,6 +149,7 @@ function AddResource() {
 
         fetch("http://localhost:3001/api/resources", {
             method: "POST",
+            credentials: "include",
             body: formData
         })
             .then((response) => {
@@ -139,13 +171,12 @@ function AddResource() {
                 setDescription("");
                 setCondition("Good");
                 setSharingType("Free");
-                setOwnerName("");
+                setOwnerName(data.resource.ownerName || ownerName);
                 setContact("");
 
                 setImage(null);
                 setImagePreview("");
 
-                // Navigate to the newly added resource
                 setTimeout(() => {
                     router.push(`/resources/${data.resource._id}`);
                 }, 1200);
@@ -158,14 +189,25 @@ function AddResource() {
             });
     }
 
+    // Wait for authentication
+    if (checkingAuth) {
+        return (
+            <p style={{ textAlign: "center", padding: "50px" }}>
+                Checking login...
+            </p>
+        );
+    }
+
+    // Do not show the form if authentication failed
+    if (!isAuthenticated) {
+        return null;
+    }
+
     return (
         <main className="add-resource-page">
-
             <div className="container">
 
-                {/* Heading */}
                 <div className="add-resource-heading">
-
                     <span className="add-resource-eyebrow">
                         SHARE WITH YOUR CAMPUS
                     </span>
@@ -181,14 +223,11 @@ function AddResource() {
                         <i className="bi bi-arrow-left"></i>
                         Browse Resources
                     </Link>
-
                 </div>
 
-                {/* Form */}
                 <section className="add-resource-form-panel">
 
                     <div className="add-resource-form-heading">
-
                         <div>
                             <span>NEW LISTING</span>
                             <h2>Resource Information</h2>
@@ -201,17 +240,12 @@ function AddResource() {
                         <div className="add-resource-form-icon">
                             <i className="bi bi-box-seam"></i>
                         </div>
-
                     </div>
 
                     <form onSubmit={handleSubmit}>
 
-                        {/* Resource Title */}
                         <div className="add-resource-field">
-
-                            <label htmlFor="title">
-                                Resource Title *
-                            </label>
+                            <label htmlFor="title">Resource Title *</label>
 
                             <input
                                 type="text"
@@ -221,17 +255,12 @@ function AddResource() {
                                 onChange={(e) => setTitle(e.target.value)}
                                 required
                             />
-
                         </div>
 
-                        {/* Category and Condition */}
                         <div className="add-resource-form-grid">
 
                             <div className="add-resource-field">
-
-                                <label htmlFor="category">
-                                    Category *
-                                </label>
+                                <label htmlFor="category">Category *</label>
 
                                 <select
                                     id="category"
@@ -242,8 +271,7 @@ function AddResource() {
                                     <option value="">
                                         {loadingCategories
                                             ? "Loading categories..."
-                                            : "Select a category"
-                                        }
+                                            : "Select a category"}
                                     </option>
 
                                     {categories.map((category) => (
@@ -254,7 +282,6 @@ function AddResource() {
                                             {category.categoryName}
                                         </option>
                                     ))}
-
                                 </select>
 
                                 {!loadingCategories && categories.length === 0 && (
@@ -263,14 +290,10 @@ function AddResource() {
                                         add categories first.
                                     </small>
                                 )}
-
                             </div>
 
                             <div className="add-resource-field">
-
-                                <label htmlFor="condition">
-                                    Condition *
-                                </label>
+                                <label htmlFor="condition">Condition *</label>
 
                                 <select
                                     id="condition"
@@ -281,17 +304,11 @@ function AddResource() {
                                     <option value="Good">Good</option>
                                     <option value="Fair">Fair</option>
                                 </select>
-
                             </div>
-
                         </div>
 
-                        {/* Description */}
                         <div className="add-resource-field">
-
-                            <label htmlFor="description">
-                                Description *
-                            </label>
+                            <label htmlFor="description">Description *</label>
 
                             <textarea
                                 id="description"
@@ -301,15 +318,10 @@ function AddResource() {
                                 onChange={(e) => setDescription(e.target.value)}
                                 required
                             />
-
                         </div>
 
-                        {/* Resource Image */}
                         <div className="add-resource-field">
-
-                            <label htmlFor="resourceImage">
-                                Resource Image
-                            </label>
+                            <label htmlFor="resourceImage">Resource Image</label>
 
                             <input
                                 type="file"
@@ -355,12 +367,9 @@ function AddResource() {
                                     </button>
                                 </div>
                             )}
-
                         </div>
 
-                        {/* Sharing Type */}
                         <div className="add-resource-field">
-
                             <label>
                                 How would you like to share? *
                             </label>
@@ -429,16 +438,12 @@ function AddResource() {
                                         <small>Swap with another resource</small>
                                     </span>
                                 </label>
-
                             </div>
-
                         </div>
 
-                        {/* Owner Details */}
                         <div className="add-resource-divider"></div>
 
                         <div className="add-resource-form-heading owner-heading">
-
                             <div>
                                 <span>CONTACT INFORMATION</span>
                                 <h2>Owner Details</h2>
@@ -447,30 +452,24 @@ function AddResource() {
                                     identify and contact you.
                                 </p>
                             </div>
-
                         </div>
 
                         <div className="add-resource-form-grid">
 
                             <div className="add-resource-field">
-
-                                <label htmlFor="ownerName">
-                                    Your Name *
-                                </label>
+                                <label htmlFor="ownerName">Your Name *</label>
 
                                 <input
                                     type="text"
                                     id="ownerName"
                                     placeholder="Enter your name"
                                     value={ownerName}
-                                    onChange={(e) => setOwnerName(e.target.value)}
+                                    readOnly
                                     required
                                 />
-
                             </div>
 
                             <div className="add-resource-field">
-
                                 <label htmlFor="contact">
                                     Contact Information *
                                 </label>
@@ -483,12 +482,9 @@ function AddResource() {
                                     onChange={(e) => setContact(e.target.value)}
                                     required
                                 />
-
                             </div>
-
                         </div>
 
-                        {/* Messages */}
                         {error && (
                             <div className="add-resource-alert error">
                                 <i className="bi bi-exclamation-circle"></i>
@@ -503,9 +499,7 @@ function AddResource() {
                             </div>
                         )}
 
-                        {/* Submit */}
                         <div className="add-resource-submit-area">
-
                             <p>
                                 <i className="bi bi-shield-check"></i>
                                 Please make sure your resource details are accurate.
@@ -525,15 +519,11 @@ function AddResource() {
                                     </>
                                 )}
                             </button>
-
                         </div>
 
                     </form>
-
                 </section>
-
             </div>
-
         </main>
     );
 }

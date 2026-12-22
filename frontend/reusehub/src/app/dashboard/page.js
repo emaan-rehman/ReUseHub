@@ -3,65 +3,85 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
 
-    const [studentName, setStudentName] = useState("");
+    const router = useRouter();
+
+    const [student, setStudent] = useState(null);
     const [resources, setResources] = useState([]);
-    const [requests, setRequests] = useState([]);
+    const [receivedRequests, setReceivedRequests] = useState([]);
+    const [sentRequests, setSentRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    // Fetch Resources and Requests
+    // Fetch Student and Dashboard Data
     useEffect(() => {
 
-        Promise.all([
-            fetch("http://localhost:3001/api/resources"),
-            fetch("http://localhost:3001/api/requests")
-        ])
-            .then((responses) => {
+        fetch("http://localhost:3001/api/student-auth/me", {
+            credentials: "include"
+        })
+            .then((response) => {
 
-                if (!responses[0].ok || !responses[1].ok) {
-                    throw new Error("Unable to load dashboard data.");
-                }
+             if (!response.ok) {
+    router.push("/login");
+    return null;
+}
 
-                return Promise.all([
-                    responses[0].json(),
-                    responses[1].json()
-                ]);
+                return response.json();
 
             })
             .then((data) => {
-                setResources(data[0]);
-                setRequests(data[1]);
+if (!data) return;
+                setStudent(data.student);
+
+                return Promise.all([
+                    fetch("http://localhost:3001/api/resources"),
+                    fetch("http://localhost:3001/api/requests/incoming", {
+                        credentials: "include"
+                    }),
+                    fetch("http://localhost:3001/api/requests/sent", {
+                        credentials: "include"
+                    })
+                ]);
+
+            })
+            .then((responses) => {
+
+                if (responses.some((response) => !response.ok)) {
+                    throw new Error("Unable to load dashboard data.");
+                }
+
+                return Promise.all(
+                    responses.map((response) => response.json())
+                );
+
+            })
+            .then((data) => {
+
+                const allResources = data[0];
+
+                setResources(
+                    allResources.filter((resource) =>
+                        resource.ownerId?.toString() === student?._id
+                    )
+                );
+
+                setReceivedRequests(data[1]);
+                setSentRequests(data[2]);
+
                 setLoading(false);
+
             })
             .catch((error) => {
+
                 setError(error.message);
                 setLoading(false);
+
             });
 
     }, []);
-
-    const name = studentName.trim().toLowerCase();
-
-    // Student's Resources
-    const myResources = resources.filter((resource) =>
-        name && resource.ownerName?.toLowerCase() === name
-    );
-
-    // Requests Received
-    const receivedRequests = requests.filter((request) =>
-        name &&
-        request.resourceId &&
-        typeof request.resourceId === "object" &&
-        request.resourceId.ownerName?.toLowerCase() === name
-    );
-
-    // Requests Sent
-    const sentRequests = requests.filter((request) =>
-        name && request.requesterName?.toLowerCase() === name
-    );
 
     const pendingRequests = receivedRequests.filter(
         (request) => request.status === "Pending"
@@ -71,9 +91,32 @@ export default function Dashboard() {
         (request) => request.status === "Approved"
     );
 
-    const recentResources = [...myResources]
+    const recentResources = [...resources]
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         .slice(0, 4);
+
+    // Student Logout
+    function handleLogout() {
+
+        fetch("http://localhost:3001/api/student-auth/logout", {
+            method: "POST",
+            credentials: "include"
+        })
+            .then((response) => {
+
+                if (!response.ok) {
+                    throw new Error("Logout failed.");
+                }
+
+                router.push("/login");
+                router.refresh();
+
+            })
+            .catch((error) => {
+                setError(error.message);
+            });
+
+    }
 
     return (
 
@@ -97,15 +140,24 @@ export default function Dashboard() {
                         </p>
                     </div>
 
-                    <Link href="/add-resource" className="dashboard-add-btn">
-                        <i className="bi bi-plus-lg"></i>
-                        Add Resource
-                    </Link>
+                    <div>
+                        <button
+                            onClick={handleLogout}
+                            className="dashboard-add-btn"
+                        >
+                            Logout
+                        </button>
+
+                        <Link href="/add-resource" className="dashboard-add-btn">
+                            <i className="bi bi-plus-lg"></i>
+                            Add Resource
+                        </Link>
+                    </div>
 
                 </section>
 
 
-                {/* Student Name */}
+                {/* Student Information */}
                 <section className="dashboard-name-card">
 
                     <div className="dashboard-name-icon">
@@ -113,22 +165,8 @@ export default function Dashboard() {
                     </div>
 
                     <div className="dashboard-name-content">
-                        <label htmlFor="dashboardName">
-                            Enter Your Name
-                        </label>
-
-                        <p>
-                            Enter the same name used when listing resources
-                            or submitting requests.
-                        </p>
-
-                        <input
-                            id="dashboardName"
-                            type="text"
-                            placeholder="Enter your student name"
-                            value={studentName}
-                            onChange={(e) => setStudentName(e.target.value)}
-                        />
+                        <label>Welcome, {student?.name}</label>
+                        <p>{student?.email}</p>
                     </div>
 
                 </section>
@@ -147,17 +185,8 @@ export default function Dashboard() {
                         <i className="bi bi-exclamation-circle"></i>
                         <h3>Unable to Load Dashboard</h3>
                         <p>{error}</p>
-                    </div>
 
-                ) : !studentName.trim() ? (
-
-                    <div className="dashboard-message">
-                        <i className="bi bi-person-search"></i>
-                        <h3>Welcome to ReUseHub</h3>
-                        <p>
-                            Enter your name above to view your personal
-                            dashboard and activity.
-                        </p>
+                        <Link href="/login">Go to Login</Link>
                     </div>
 
                 ) : (
@@ -173,7 +202,7 @@ export default function Dashboard() {
                                 </div>
 
                                 <span>My Resources</span>
-                                <h2>{myResources.length}</h2>
+                                <h2>{resources.length}</h2>
                                 <p>Published listings</p>
                             </div>
 
@@ -286,8 +315,7 @@ export default function Dashboard() {
                                     <i className="bi bi-box"></i>
                                     <h3>No Resources Yet</h3>
                                     <p>
-                                        You haven't published any resources
-                                        using this name.
+                                        You haven't published any resources yet.
                                     </p>
 
                                     <Link href="/add-resource" className="dashboard-add-btn">
@@ -381,4 +409,5 @@ export default function Dashboard() {
         </main>
 
     );
+
 }
