@@ -200,18 +200,41 @@ export default function ResourceDetails() {
 
                         {resource.imageUrl ? (
 
-                            <div className="details-visual details-image-visual">
-
-                                <div className="details-image-frame">
-
-                                    <img
-                                        src={resource.imageUrl}
-                                        alt={resource.title}
-                                    />
-
-                                </div>
-
-                            </div>
+                        <div
+    className="details-visual details-image-visual"
+    style={{
+        padding: "15px",
+        background: "#F7F5EF",
+        borderRadius: "16px"
+    }}
+>
+    <div
+        className="details-image-frame"
+        style={{
+            width: "100%",
+            height: "300px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+            background: "#F7F5EF",
+            borderRadius: "12px"
+        }}
+    >
+        <img
+            src={resource.imageUrl}
+            alt={resource.title}
+            style={{
+                maxWidth: "100%",
+                maxHeight: "100%",
+                width: "auto",
+                height: "auto",
+                objectFit: "contain",
+                display: "block"
+            }}
+        />
+    </div>
+</div>
 
                         ) : (
 

@@ -513,17 +513,33 @@ function Resources() {
 
 
 {resource.imageUrl ? (
-    <div className="resource-visual">
+    <div
+        className="resource-visual"
+        style={{
+            width: "100%",
+            height: "230px",
+            minHeight: "230px",
+            overflow: "hidden",
+            borderRadius: "12px",
+            background: "#F7F5EF",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "12px",
+            boxSizing: "border-box"
+        }}
+    >
         <img
             src={resource.imageUrl}
             alt={resource.title}
             loading="lazy"
             style={{
+                display: "block",
                 width: "100%",
-                height: "100px",
-                minHeight: "200px",
-                objectFit: "cover",
-                borderRadius: "inherit"
+                height: "100%",
+                objectFit: "contain",
+                objectPosition: "center",
+                borderRadius: "8px"
             }}
         />
     </div>
